@@ -11,7 +11,7 @@
     "test:v02": "node --test tests/v02-security.test.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.19.0"
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "^1.0.0"

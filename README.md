@@ -15,9 +15,9 @@ Catatan: pengeluaran kini tersimpan di database (sinkron antar HP). Variabel `VA
 Satu Cloudflare Worker melayani toko pelanggan (`public/index.html`), pesanan laundry (`public/laundry.html`), kasir toko (`public/kasir.html`), aplikasi owner PWA (`public/admin.html`), API (`src/worker.js`, `src/toko.js`), database D1, Web Push, dan AI Gemini.
 Kode di GitHub → GitHub Actions → otomatis migrasi D1 + deploy ke Cloudflare.
 
-## Cara tercepat (1 perintah)
+## Cara tercepat (Node.js 22.19+; disarankan Node 24)
 ```bash
-npm install
+npm ci
 npx wrangler login
 npm run setup     # tanya password owner + Gemini API key, buat kunci push, migrasi D1, deploy, simpan secret
 ```
@@ -26,7 +26,7 @@ Kunci Gemini disimpan sebagai **secret Cloudflare** (dan `.dev.vars` lokal yang 
 ## Deploy manual (langkah demi langkah)
 
 ### 1. Cloudflare
-1. `npm install` lalu `npx wrangler login`
+1. `npm ci` lalu `npx wrangler login`
 2. Database D1 `qr-loundry` sudah tertaut di `wrangler.toml`. Jika membuat baru: `npx wrangler d1 create qr-loundry` → salin `database_id`.
 3. Kunci push: `npx web-push generate-vapid-keys` → public key ke `VAPID_PUBLIC` di `wrangler.toml`, private key jadi secret `VAPID_PRIVATE`. Ubah juga `VAPID_EMAIL`.
 4. Buat **API Token**: Cloudflare Dashboard → My Profile → API Tokens → template *Edit Cloudflare Workers* (tambahkan izin *D1 → Edit*). Catat juga **Account ID** (Workers & Pages → kanan).
@@ -43,7 +43,7 @@ Buka `/admin.html` → login `owner` + `ADMIN_PASSWORD` → Pengaturan (nama, lo
 Custom domain: Worker → Settings → Domains & Routes. iPhone: Safari → Bagikan → Tambah ke Layar Utama dulu, baru aktifkan notifikasi.
 
 ### Alternatif: Cloudflare Workers Builds (tanpa GitHub Actions)
-Worker `qr-loundry` → Settings → Builds → Connect GitHub, branch `main`, build command `npm install`, deploy command `npx wrangler deploy`. Migrasi D1 harus dijalankan manual (`npm run migrate`). Pilih satu jalur deployment produksi agar tidak ada build dan deploy rangkap.
+Worker `qr-loundry` → Settings → Builds → Connect GitHub, branch `main`, build command `npm ci`, deploy command `npx wrangler deploy`. Migrasi D1 harus dijalankan manual (`npm run migrate`). Pilih satu jalur deployment produksi agar tidak ada build dan deploy rangkap.
 
 ## Migrasi database
 `migrations/` berisi SQL idempoten (`IF NOT EXISTS`) sehingga aman untuk database lama yang sudah berisi pesanan: `0001_init` (tabel dasar), `0002_multi_device` (akun & sesi), `0003_rate_limit` (pembatas laju). Jalankan manual dengan `npm run migrate`. Database lama tanpa kolom `fee`: `npx wrangler d1 execute qr-loundry --remote --command "ALTER TABLE orders ADD COLUMN fee INTEGER DEFAULT 0"`.
@@ -89,7 +89,7 @@ Catatan: perubahan ini menambahkan autentikasi sesi dan akun staf. Setelah deplo
 
 
 ## V02 — pemeriksaan kesiapan dan keamanan
-- `npm run check` memeriksa sintaks Worker. `npm run test:v02` (Node 22.13+ dan dependensi terpasang) menguji login, role, sesi, migrasi, dan readiness memakai database SQLite sementara dengan adapter D1 lokal.
+- `npm run check` memeriksa sintaks Worker. `npm run test:v02` (Node 22.19+ dan dependensi terpasang) menguji login, role, sesi, migrasi, dan readiness memakai database SQLite sementara dengan adapter D1 lokal.
 - `/api/health` mengembalikan HTTP 503 bila binding D1 belum siap, tabel inti belum tersedia, atau secret owner belum dikonfigurasi. Tidak mengubah database dan tidak mengembalikan nilai secret.
 - Migrasi `0005_shop_baseline.sql` menyiapkan tabel toko yang sebelumnya dibuat otomatis. Tidak menghapus data.
 - Untuk rilis baru: pastikan target D1 benar, backup jika ada data, migrasi berhasil, secret owner tersedia, dan token khusus Worker sudah terverifikasi. Jangan aktifkan Builds produksi tanpa persetujuan rilis.
