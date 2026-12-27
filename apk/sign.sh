@@ -33,8 +33,12 @@ for app in customer owner; do
     --out "$OUTPUT" "$TEMP/aligned.apk"
   "$TOOLS/zipalign" -c -P 16 4 "$OUTPUT"
   "$SIGNER" verify --verbose --print-certs "$OUTPUT" > "$TEMP/verification.txt"
-  DIGEST="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$TEMP/verification.txt" | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')"
-  [[ "$DIGEST" == "$EXPECTED" ]] || { echo "Tanda tangan APK tidak cocok"; exit 1; }
+  cat "$TEMP/verification.txt"
+  DIGEST="$(awk 'BEGIN { IGNORECASE=1 } /certificate SHA-?256 digest[[:space:]]*:/ { sub(/^[^:]*:/, ""); gsub(/[^[:xdigit:]]/, ""); print tolower($0) }' "$TEMP/verification.txt")"
+  if [[ "$DIGEST" != "$EXPECTED" ]]; then
+    printf 'Fingerprint APK tidak cocok (diharapkan %s; terdeteksi %s)\n' "$EXPECTED" "$DIGEST"
+    exit 1
+  fi
   BADGING="$("$TOOLS/aapt" dump badging "$OUTPUT")"
   PACKAGE="$(printf '%s\n' "$BADGING" | sed -n '1p')"
   [[ "$PACKAGE" == *"name='com.laundry.$app'"* && "$PACKAGE" == *"versionCode='$APK_VERSION_CODE'"* && "$PACKAGE" == *"versionName='$APK_VERSION_NAME'"* ]] || { echo "ID paket atau versi APK salah"; exit 1; }
