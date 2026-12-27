@@ -21,6 +21,7 @@ jobs:
       - run: npm run check
       - run: npm run test:v02
       - run: npm run test:v07
+      - run: npm run test:v08
       - name: Dry-run build Worker
         run: npx wrangler deploy --dry-run
 
