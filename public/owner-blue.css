@@ -1,0 +1,83 @@
+/* QR Laundry Owner – Ocean Blue. Dedicated visual layer. */
+:root {
+  --ocean-navy:#102b4e; --ocean-blue:#2563eb; --ocean-sky:#eaf2ff;
+  --ocean-bg:#f3f7fc; --ocean-ink:#10243c; --ocean-muted:#52657c;
+  --ocean-line:#dce6f2; --ocean-shadow:0 8px 24px rgba(16,43,78,.07);
+}
+body.theme-owner{
+  background:var(--ocean-bg);color:var(--ocean-ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+  line-height:1.5;-webkit-font-smoothing:antialiased;
+}
+.theme-owner{--bg:var(--ocean-bg);--ink:var(--ocean-ink);--muted:var(--ocean-muted);--line:var(--ocean-line)}
+.theme-owner :is(input,textarea,select){
+  border:1px solid #c9d8e9;border-radius:12px;color:var(--ocean-ink);background:#fff;min-height:44px;
+}
+.theme-owner :is(input,textarea,select,button,a):focus-visible{
+  outline:3px solid #60a5fa;outline-offset:3px;
+}
+.theme-owner button:not(:disabled){cursor:pointer;transition:box-shadow .15s ease,filter .15s ease,transform .15s ease}
+.theme-owner button:not(:disabled):active{transform:translateY(1px)}
+.theme-owner button:disabled{opacity:.65;cursor:not-allowed}
+.theme-owner .hdr{
+  background:linear-gradient(115deg,var(--ocean-navy),#184b91 62%,var(--teal));
+  padding:calc(24px + var(--sat,0px)) max(20px,calc((100% - 1090px)/2)) 48px;
+  border-radius:0 0 28px 28px;box-shadow:0 14px 34px #102b4e19;
+}
+.theme-owner .hdr-left h1{font-size:clamp(21px,3vw,30px);font-weight:750;letter-spacing:-.6px}
+.theme-owner .hdr-left small{font-size:13px}
+.theme-owner .hdr-badge{width:52px;height:52px;border-radius:16px;color:var(--ocean-navy)}
+.theme-owner .wrap{max-width:1100px;padding:0 16px;margin-top:-26px}
+.theme-owner .card,.theme-owner .owner-bar,.theme-owner .tile{
+  border:1px solid var(--ocean-line);border-radius:18px;box-shadow:var(--ocean-shadow);
+}
+.theme-owner .card{padding:18px}
+.theme-owner #summaryCard{background:linear-gradient(135deg,#fff,#f5f9ff);padding:22px;border-top:4px solid var(--teal)}
+.theme-owner .summary-title{font-size:13px;letter-spacing:.2px}
+.theme-owner .summary-omzet{font-size:clamp(27px,4vw,40px);color:var(--ocean-navy);font-variant-numeric:tabular-nums}
+.theme-owner .summary-sub{gap:12px;border-top:1px solid var(--ocean-line);padding-top:14px}
+.theme-owner .summary-box{background:#edf4fe;border:1px solid #e2edfc;padding:12px;border-radius:12px}
+.theme-owner .summary-box small{font-size:12px}
+.theme-owner .summary-box b{font-size:clamp(14px,2.5vw,20px)}
+.theme-owner .owner-bar{padding:14px}
+.theme-owner .owner-icon{background:var(--ocean-sky);color:var(--ocean-navy)}
+.theme-owner .grid-menu{gap:12px}
+.theme-owner .tile{min-height:96px;padding:12px 6px;gap:8px}
+.theme-owner .tile.on{background:#eaf2ff;border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+.theme-owner .tile-ico{width:44px;height:44px;border-radius:14px;background:#dbeafe;color:var(--ocean-navy)}
+.theme-owner .tile span{font-size:12px}
+.theme-owner .sec-hdr h2{font-size:clamp(18px,2.5vw,23px);font-weight:750;letter-spacing:-.35px}
+.theme-owner .btn{border-radius:12px;min-height:42px;font-weight:650}
+.theme-owner .btn.sm{min-height:36px}.theme-owner .btn.sec{background:#e9f0fa;color:var(--ocean-navy)}
+.theme-owner .bnav{background:#fff;border-top:1px solid var(--ocean-line);box-shadow:0 -3px 24px #102b4e12}
+.theme-owner .bnav button.on{color:var(--ocean-navy);background:#eaf2ff}
+.theme-owner #login{max-width:420px!important;margin:clamp(26px,13vh,120px) auto 0!important}
+.theme-owner #login .card{padding:28px;border-top:5px solid var(--ocean-blue)}
+.theme-owner #login h2{font-size:25px;color:var(--ocean-navy);letter-spacing:-.5px}
+.theme-owner #login input{margin-top:12px}
+.theme-owner .web-cashier-link{color:#1e40af;font-size:14px;font-weight:650;text-decoration:none;background:#eaf2ff}
+.theme-owner input[type=color]{padding:4px;height:48px}
+
+/* Only a standalone browser shows the separate online store cashier link.
+   Default hidden: protects native startup before platform detection. */
+.theme-owner .web-cashier-link{display:none;padding:10px;text-align:center}
+html[data-owner-mode="web"] .theme-owner .web-cashier-link{display:block}
+@media(min-width:800px){
+  html[data-owner-mode="web"] .theme-owner .grid-menu{grid-template-columns:repeat(8,minmax(0,1fr))}
+  html[data-owner-mode="web"] .theme-owner .bnav{width:min(560px,100%);left:50%;right:auto;transform:translateX(-50%);border-radius:18px 18px 0 0}
+}
+html[data-owner-mode="app"] .theme-owner .hdr{padding:calc(16px + var(--sat,0px)) 16px 34px}
+html[data-owner-mode="app"] .theme-owner .hdr-left h1{font-size:20px;letter-spacing:0}
+html[data-owner-mode="app"] .theme-owner .hdr-badge{width:46px;height:46px}
+html[data-owner-mode="app"] .theme-owner .wrap{max-width:640px;padding:0 12px;margin-top:-22px}
+html[data-owner-mode="app"] .theme-owner #summaryCard{padding:16px}
+html[data-owner-mode="app"] .theme-owner .summary-omzet{font-size:28px}
+html[data-owner-mode="app"] .theme-owner .grid-menu{grid-template-columns:repeat(4,minmax(0,1fr))}
+html[data-owner-mode="app"] .theme-owner .bnav{width:100%;left:0;right:0}
+@media(max-width:420px){
+  .theme-owner .wrap{padding-left:12px;padding-right:12px}
+  .theme-owner .card{padding:14px}
+  .theme-owner .grid-menu{gap:7px}.theme-owner .tile{min-height:83px}
+  .theme-owner .tile-ico{width:36px;height:36px;font-size:18px}.theme-owner .tile span{font-size:10.5px}
+}
+@media(prefers-reduced-motion:reduce){.theme-owner button{transition:none}}
+@media print{.theme-owner{background:#fff!important;color:#000!important}}

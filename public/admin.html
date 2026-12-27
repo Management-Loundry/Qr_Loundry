@@ -7,9 +7,9 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg">
 <link rel="apple-touch-icon" href="/icon-192.png">
-<meta name="theme-color" content="#0d9488">
+<meta name="theme-color" content="#2563eb">
 <style>
-:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--teal:#0d9488;--teal-dark:#0f766e;--teal-soft:#ccfbf1;--bg:#f1f5f9;--card:#ffffff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0}
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--teal:#2563eb;--teal-dark:#1e40af;--teal-soft:#dbeafe;--bg:#f1f5f9;--card:#ffffff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:calc(84px + var(--sab,0px))}
 .hdr{background:linear-gradient(135deg,var(--teal),var(--teal-dark));color:#fff;padding:calc(16px + var(--sat,0px)) 16px 28px;border-bottom-left-radius:22px;border-bottom-right-radius:22px;display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -31,7 +31,7 @@ body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;bac
 .grid-menu{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;box-shadow:0 1px 6px #0f172a08;transition:transform .12s,border-color .12s,background .12s;user-select:none}
 .tile:active{transform:scale(.97)}
-.tile.on{border-color:var(--teal);background:#f0fdfa}
+.tile.on{border-color:var(--teal);background:#eff6ff}
 .tile-ico{width:42px;height:42px;border-radius:12px;background:var(--teal-soft);color:var(--teal-dark);display:flex;align-items:center;justify-content:center;font-size:20px}
 .tile span{font-size:11px;font-weight:700;color:var(--ink);text-align:center;line-height:1.2}
 .sec-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 10px}
@@ -52,7 +52,7 @@ input,textarea,select{width:100%;padding:10px;border:1px solid #cbd5e1;border-ra
 pre.receipt{background:#0f172a;color:#f8fafc;padding:12px;border-radius:12px;font-size:12px;line-height:1.45;overflow-x:auto;white-space:pre-wrap;margin:8px 0 0}
 .bnav{padding-bottom:var(--sab,0px);position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;z-index:20;box-shadow:0 -2px 10px #0f172a0a}
 .bnav button{background:none;border:0;padding:10px 8px;font:inherit;font-size:12px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
-.bnav button.on{color:var(--teal-dark);background:#f0fdfa}
+.bnav button.on{color:var(--teal-dark);background:#eff6ff}
 .bnav button span{font-size:18px;line-height:1}
 #alert{position:fixed;top:calc(14px + var(--sat,0px));left:12px;right:12px;max-width:600px;margin:auto;background:#16a34a;color:#fff;padding:13px 14px;border-radius:12px;display:none;z-index:50;font-weight:700;box-shadow:0 6px 20px #0003}
 .ovl{position:fixed;inset:0;background:#fff;z-index:100;display:flex;flex-direction:column}
@@ -64,8 +64,19 @@ pre.receipt{background:#0f172a;color:#f8fafc;padding:12px;border-radius:12px;fon
 #rcpOverlay pre{margin:0;padding:16px;font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow:auto;flex:1}
 @media print{#btPicker{display:none!important}body>*:not(#rcpOverlay){display:none!important}#rcpOverlay{position:static!important}.rcp-bar{display:none!important}}
 </style>
+<link rel="stylesheet" href="/owner-blue.css">
+<script>
+(function(){
+  let native=false;
+  try{native=!!(window.NativeBridge||window.NativePrinter||(window.Capacitor&&typeof Capacitor.isNativePlatform==='function'&&Capacitor.isNativePlatform()))}catch(e){}
+  const webview=/\bwv\b/i.test(navigator.userAgent);
+  const app=native||webview;
+  document.documentElement.dataset.ownerMode=app?'app':'web';
+  if(app){try{sessionStorage.setItem('qr-owner-apk','1')}catch(e){}}
+})();
+</script>
 </head>
-<body><a href="/kasir.html" style="display:block;padding:10px;text-align:center">Buka kasir toko online</a>
+<body class="theme-owner"><a id="onlineCashierLink" class="web-cashier-link" href="/kasir.html">Buka kasir toko online</a>
 <div id="alert"></div>
 
 <div id="login" style="max-width:340px;margin:18vh auto 0;padding:12px" hidden><div class="card"><h2 style="margin:0 0 8px">Login Laundry</h2><input id="un" autocomplete="username" placeholder="Username (owner)" value="owner"><input id="pw" type="password" autocomplete="current-password" placeholder="Password"><button class="btn" type="button" id="loginBtn" style="width:100%" onclick="login()">Masuk</button><p style="font-size:12px;color:#64748b;margin:10px 0 0">Owner memakai password dari secret ADMIN_PASSWORD. Staf memakai akun yang dibuat owner.</p></div></div>
@@ -161,7 +172,7 @@ pre.receipt{background:#0f172a;color:#f8fafc;padding:12px;border-radius:12px;fon
       <label style="font-size:12px;font-weight:700">Info Toko untuk Asisten AI</label>
       <textarea id="fi" rows="3" placeholder="Alamat, jam buka, estimasi selesai, ketentuan"></textarea>
       <label style="font-size:12px;font-weight:700">Warna Tema</label>
-      <input id="fc" type="color" value="#0d9488">
+      <input id="fc" type="color" value="#2563eb">
       <label style="font-size:12px;font-weight:700">Logo Kasir Laundry</label>
       <input id="fl" type="file" accept="image/*">
       <div class="row" style="justify-content:flex-start;margin:4px 0 10px">
@@ -574,7 +585,7 @@ async function saveShop(){
     ongkir:Number($('#fo').value||0),
     free_min:Number($('#ff').value||0),
     info:($('#fi').value||'').trim(),
-    color:$('#fc').value||'#0d9488',
+    color:$('#fc').value||'#2563eb',
     logo:logo||''
   };
   const r=await api('/shop','POST',payload);
@@ -806,7 +817,7 @@ function showReceipt(text){
   let o=$('#rcpOverlay');
   if(!o){
     o=document.createElement('div');o.id='rcpOverlay';
-    o.innerHTML='<div class="rcp-bar"><button class="btn sm sec" type="button" onclick="closeReceipt()">← Kembali</button><b>Struk</b><button class="btn sm" type="button" style="background:#fff;color:#0f766e" onclick="window.print()">🖨️ Cetak</button><button class="btn sm sec" type="button" onclick="copyReceiptText()">📋 Salin</button></div><pre id="rcpText"></pre>';
+    o.innerHTML='<div class="rcp-bar"><button class="btn sm sec" type="button" onclick="closeReceipt()">← Kembali</button><b>Struk</b><button class="btn sm" type="button" style="background:#fff;color:#1e40af" onclick="window.print()">🖨️ Cetak</button><button class="btn sm sec" type="button" onclick="copyReceiptText()">📋 Salin</button></div><pre id="rcpText"></pre>';
     document.body.appendChild(o);
   }
   $('#rcpText').textContent=text;
