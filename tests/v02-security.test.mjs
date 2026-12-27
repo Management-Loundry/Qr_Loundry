@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { pbkdf2Sync } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import worker from '../src/worker.js';
 
@@ -43,6 +44,17 @@ const login = async (env,username,password) => (await (await status(env,'/api/au
 test('V02: readiness, no bypass, real SQLite migrations, login, permissions and session lifecycle', async t => {
   const db = new D1();
   const env = {DB:db, ADMIN_PASSWORD:'TestOwner!2026', BYPASS_LOGIN:'true'};
+  // Node and local workerd may permit a larger work factor than production.
+  // Enforce the production WebCrypto ceiling in this test.
+  const originalDeriveBits = crypto.subtle.deriveBits;
+  let derivations = 0;
+  crypto.subtle.deriveBits = function(algorithm, ...args) {
+    if (algorithm.name === 'PBKDF2') {
+      assert.ok(algorithm.iterations <= 100000, 'Worker production PBKDF2 limit');
+      derivations++;
+    }
+    return originalDeriveBits.call(this, algorithm, ...args);
+  };
   try {
     await t.test('readiness denies missing DB, missing schema, and missing owner secret',async()=>{
       await status({},'/api/health',{},503);
@@ -68,12 +80,28 @@ test('V02: readiness, no bypass, real SQLite migrations, login, permissions and 
     let owner, cashier, admin, cashId;
     await t.test('owner login and role creation, incorrect password fails',async()=>{
       await status(env,'/api/auth/login',{method:'POST',body:{username:'owner',password:'wrong'}},401);
+      let before = derivations;
       owner=await login(env,'owner',env.ADMIN_PASSWORD);
+      assert.equal(derivations-before,1,'Owner first login must not hash twice');
+      assert.match(db.sqlite.prepare("select password_hash from users where username='owner'").get().password_hash,/^pbkdf2-sha256\$100000\$[a-f0-9]{32}\$[a-f0-9]{64}$/);
+      before = derivations;
+      await login(env,'owner',env.ADMIN_PASSWORD);
+      assert.equal(derivations-before,1,'Owner repeat login must not hash twice');
       const me=await status(env,'/api/auth/me',{token:owner},200);
       assert.equal((await me.json()).user.role,'owner'); assert.equal(me.headers.get('cache-control'),'no-store');
       for(const role of ['cashier','admin']) await status(env,'/api/admin/users',{method:'POST',token:owner,body:{username:role+'test',password:'StaffTest!2026',name:'Fiktif '+role,role}},200);
       cashier=await login(env,'cashiertest','StaffTest!2026'); admin=await login(env,'admintest','StaffTest!2026');
       cashId=db.sqlite.prepare("select id from users where username='cashiertest'").get().id;
+    });
+    await t.test('legacy staff login still accepts correct original 120k hash and rejects wrong password', async()=>{
+      const salt = Buffer.from('00112233445566778899aabbccddeeff','hex');
+      const oldPassword = 'LegacyStaff!2026';
+      const oldHash = salt.toString('hex') + ':' + pbkdf2Sync(oldPassword,salt,120000,32,'sha256').toString('hex');
+      db.sqlite.prepare("insert into users(username,password_hash,role,name,active,created) values(?,?,?,?,1,?)").run('legacytest',oldHash,'cashier','Fiktif lama',Date.now());
+      await status(env,'/api/auth/login',{method:'POST',body:{username:'legacytest',password:'wrong'}},401);
+      const legacyToken=await login(env,'legacytest',oldPassword);
+      await status(env,'/api/auth/me',{token:legacyToken},200);
+      assert.equal(db.sqlite.prepare("select password_hash from users where username='legacytest'").get().password_hash,oldHash);
     });
     await t.test('roles: cashier sees orders and updates status but cannot delete or edit settings; admin cannot manage users',async()=>{
       await status(env,'/api/admin/orders',{token:cashier},200);
@@ -111,5 +139,5 @@ test('V02: readiness, no bypass, real SQLite migrations, login, permissions and 
       for(let i=0;i<10;i++) await status(env,'/api/auth/login',{method:'POST',ip:'rate-test',body:{username:'owner',password:'wrong'}},401);
       await status(env,'/api/auth/login',{method:'POST',ip:'rate-test',body:{username:'owner',password:'wrong'}},429);
     });
-  } finally { db.close(); }
+  } finally { crypto.subtle.deriveBits=originalDeriveBits; db.close(); }
 });
