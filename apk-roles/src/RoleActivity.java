@@ -66,7 +66,8 @@ public final class RoleActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(accent);
         // Keep the remote UI clear of the status/navigation bars on Android 15+.
-        root.setOnApplyWindowInsetsListener((view, insets) -> {
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+          @Override public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = insets.getInsets(
                     WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -77,6 +78,7 @@ public final class RoleActivity extends Activity {
             view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                 insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets.consumeSystemWindowInsets();
+          }
         });
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
@@ -216,7 +218,9 @@ public final class RoleActivity extends Activity {
         box.addView(info);
         Button retry = new Button(this);
         retry.setText("Coba lagi");
-        retry.setOnClickListener(v -> load());
+        retry.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { load(); }
+        });
         box.addView(retry);
         return box;
     }
