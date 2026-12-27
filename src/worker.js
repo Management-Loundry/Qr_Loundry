@@ -1,7 +1,7 @@
 import { toko } from './toko.js';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 const STATUS = ['Baru','Dijemput','Dicuci','Disetrika','Diantar','Selesai'];
-const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
+const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const rp = n => 'Rp' + Number(n).toLocaleString('id-ID');
 
 const SCHEMA = [
@@ -78,38 +78,70 @@ async function passwordHash(password, salt = crypto.getRandomValues(new Uint8Arr
   const bits = await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:120000,hash:'SHA-256'},key,256);
   return hex(salt) + ':' + hex(bits);
 }
+function equalHash(a, b) {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return difference === 0;
+}
 async function verifyPassword(password, stored) {
-  const [saltHex, expected] = String(stored||'').split(':');
-  if (!saltHex || !expected) return false;
+  if (!/^[a-f0-9]{32}:[a-f0-9]{64}$/.test(String(stored || ''))) return false;
+  const [saltHex] = stored.split(':');
   const salt = new Uint8Array(saltHex.match(/.{2}/g).map(x=>parseInt(x,16)));
-  const actual = await passwordHash(password, salt);
-  return actual === stored;
+  return equalHash(await passwordHash(password, salt), stored);
+}
+const ownerSecretReady = env => typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length >= 8 && env.ADMIN_PASSWORD.length <= 200;
+function bearer(req) {
+  return /^Bearer ([a-f0-9]{64})$/i.exec(req.headers.get('authorization') || '')?.[1] || '';
 }
 function token() { const b = new Uint8Array(32); crypto.getRandomValues(b); return [...b].map(x=>x.toString(16).padStart(2,'0')).join(''); }
-// Pembatas laju berbasis D1 (gagal-terbuka bila tabel belum ada)
+// Pembatas laju berbasis D1: login wajib ditolak bila pengendali laju gagal.
 async function limited(env, req, name, max, windowMs) {
   try {
     const now = Date.now(), k = name + ':' + (req.headers.get('cf-connecting-ip') || 'x');
     const r = await env.DB.prepare('insert into rate_limits(k,n,exp) values(?,1,?) on conflict(k) do update set n=case when exp<? then 1 else n+1 end, exp=case when exp<? then ? else exp end returning n')
       .bind(k, now + windowMs, now, now, now + windowMs).first();
     return r.n > max;
-  } catch (e) { return false; }
+  } catch (e) { if (name === 'login') throw e; return false; }
 }
 const TOO_MANY = () => J({ error: 'Terlalu banyak permintaan. Coba lagi beberapa menit lagi.' }, 429);
 async function ensureOwner(env) {
-  if (!env.ADMIN_PASSWORD) return;
   const row = await env.DB.prepare('select id,password_hash from users where username=?').bind('owner').first();
-  // Password owner selalu mengikuti secret ADMIN_PASSWORD
-  if (row) { let ok = false; try { ok = await verifyPassword(env.ADMIN_PASSWORD, row.password_hash); } catch (e) {} if (!ok) await env.DB.prepare("update users set password_hash=?, role='owner', active=1 where id=?").bind(await passwordHash(env.ADMIN_PASSWORD), row.id).run(); }
-  if (!row) await env.DB.prepare('insert into users(username,password_hash,role,name,active,created) values(?,?,?,?,1,?)').bind('owner', await passwordHash(env.ADMIN_PASSWORD), 'owner', 'Owner', Date.now()).run();
+  // Keep the existing owner record and revoke stale sessions when its secret changes.
+  if (row) {
+    if (!(await verifyPassword(env.ADMIN_PASSWORD, row.password_hash))) {
+      await env.DB.batch([
+        env.DB.prepare("update users set password_hash=?, role='owner', active=1 where id=?").bind(await passwordHash(env.ADMIN_PASSWORD), row.id),
+        env.DB.prepare("delete from sessions where user_id=?").bind(row.id)
+      ]);
+    }
+    return;
+  }
+  // Unique username prevents duplicate owners during concurrent initial login.
+  await env.DB.prepare('insert or ignore into users(username,password_hash,role,name,active,created) values(?,?,?,?,1,?)').bind('owner', await passwordHash(env.ADMIN_PASSWORD), 'owner', 'Owner', Date.now()).run();
 }
 async function currentUser(req, env) {
-  const bypass = env.BYPASS_LOGIN === 'true' ? { id: 1, username: 'owner', role: 'owner', name: 'Owner', active: 1, bypass: true } : null;
-  const raw = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i,'');
-  if (!raw) return bypass;
+  // Never authenticate from an environment flag; all staff need a valid session.
+  const raw = bearer(req);
+  if (!raw) return null;
   const row = await env.DB.prepare('select u.id,u.username,u.role,u.name,u.active from sessions s join users u on u.id=s.user_id where s.token_hash=? and s.expires>?').bind(await hash(raw), Date.now()).first();
-  return row && row.active ? row : bypass;
+  return row && row.active ? row : null;
 }
+async function health(env) {
+  if (!env.DB) return J({ ok: false, database: false, time: Date.now() }, 503);
+  try {
+    const row = await env.DB.prepare('select 1 as ready').first();
+    const database = row?.ready === 1;
+    // Verify core migrations without modifying database or exposing secrets.
+    const required = ['settings','services','orders','push_subs','users','sessions','rate_limits','expenses','shop_products','shop_orders','shop_img'];
+    const tables = (await env.DB.prepare("select name from sqlite_master where type='table'").all()).results.map(r=>r.name);
+    const schema = required.every(name=>tables.includes(name));
+    const ownerConfigured = ownerSecretReady(env);
+    const ok = database && schema && ownerConfigured;
+    return J({ ok, database, schema, ownerConfigured, time: Date.now() }, ok ? 200 : 503);
+  } catch (_) { return J({ ok: false, database: false, time: Date.now() }, 503); }
+}
+const METHOD_NOT_ALLOWED = () => J({error:'Metode tidak diizinkan'},405);
 
 export default {
   async fetch(req, env, ctx) {
@@ -120,16 +152,19 @@ export default {
         await ensureSchema(env);
       }
       if (p.startsWith('/api/toko')) return await toko(req, env, p, m, { J, currentUser, limited, gemini });
-      if (p === '/api/health') return J({ ok: true, time: Date.now() });
+      if (p === '/api/health') return m === 'GET' ? health(env) : METHOD_NOT_ALLOWED();
       if (p === '/api/shop') return J({ ...(await shopData(env)), vapid: validVapid(env.VAPID_PUBLIC) });
 
       if (p === '/api/auth/login' && m === 'POST') {
         if (await limited(env, req, 'login', 10, 600000)) return TOO_MANY();
         await env.DB.prepare('delete from sessions where expires<?').bind(Date.now()).run().catch(() => {});
-        if (!env.ADMIN_PASSWORD) return J({ error: 'Password owner belum diatur. Tambahkan secret ADMIN_PASSWORD di Cloudflare lalu klik Deploy.' }, 500);
-        await ensureOwner(env);
-        const b = await req.json(), username = String(b.username||'').trim().toLowerCase(), password = String(b.password||'');
-        if (!username || !password || password.length > 200) return J({error:'Username dan password wajib diisi'},400);
+        if (!ownerSecretReady(env)) return J({ error: 'Login belum dikonfigurasi oleh pengelola.' }, 503);
+        const b = await req.json(), username = String(b?.username||'').trim().toLowerCase(), password = String(b?.password||'');
+        if (!username || username.length > 30 || !password || password.length > 200) return J({error:'Username dan password wajib diisi'},400);
+        if (username === 'owner') {
+          if (!equalHash(await hash(password), await hash(env.ADMIN_PASSWORD))) return J({error:'Username atau password salah'},401);
+          await ensureOwner(env);
+        }
         const u = await env.DB.prepare('select * from users where username=? and active=1').bind(username).first();
         if (!u || !(await verifyPassword(password, u.password_hash))) return J({error:'Username atau password salah'},401);
         const t = token(), expires = Date.now() + 7*86400000;
@@ -137,7 +172,7 @@ export default {
         return J({token:t, expires, user:{id:u.id,username:u.username,role:u.role,name:u.name}});
       }
       if (p === '/api/auth/me') { const u=await currentUser(req,env); return u?J({user:u}):J({error:'unauthorized'},401); }
-      if (p === '/api/auth/logout' && m === 'POST') { const raw=(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,''); if(raw) await env.DB.prepare('delete from sessions where token_hash=?').bind(await hash(raw)).run(); return J({ok:true}); }
+      if (p === '/api/auth/logout' && m === 'POST') { const raw=bearer(req); if(raw) await env.DB.prepare('delete from sessions where token_hash=?').bind(await hash(raw)).run(); return J({ok:true}); }
 
 
       if (p === '/api/order' && m === 'POST') {
@@ -223,9 +258,10 @@ Urutan proses: ${STATUS.join(' → ')}.${ctxo}`;
         }
         if (p === '/api/admin/service' && m === 'POST') { if(user.role!=='owner') return J({error:'forbidden'},403); const b = await req.json(); if (!String(b.name || '').trim() || !(+b.price >= 0)) return J({ error: 'Nama dan harga layanan tidak valid' }, 400); await D.prepare('insert into services(name,price,unit) values(?,?,?)').bind(b.name, +b.price, b.unit || 'kg').run(); return J({ ok: 1 }); }
         r = p.match(/^\/api\/admin\/service\/(\d+)$/);
-        if (r) { if(user.role!=='owner') return J({error:'forbidden'},403); if (m === 'DELETE') await D.prepare('delete from services where id=?').bind(r[1]).run(); else await D.prepare('update services set active=1-active where id=?').bind(r[1]).run(); return J({ ok: 1 }); }
+        if (r) { if(user.role!=='owner') return J({error:'forbidden'},403); if (!['PATCH','DELETE'].includes(m)) return METHOD_NOT_ALLOWED(); if (m === 'DELETE') await D.prepare('delete from services where id=?').bind(r[1]).run(); else await D.prepare('update services set active=1-active where id=?').bind(r[1]).run(); return J({ ok: 1 }); }
         r = p.match(/^\/api\/admin\/order\/(\w+)\/(status|ai|delete)$/);
         if (r) {
+          if (m !== 'POST') return METHOD_NOT_ALLOWED();
           const o = await D.prepare('select * from orders where code=?').bind(r[1]).first(); if (!o) return J({ error: 'x' }, 404);
           if (r[2] === 'delete') { if(user.role!=='owner') return J({error:'forbidden'},403); await D.prepare('delete from orders where code=?').bind(r[1]).run(); return J({ ok: 1 }); }
           if (r[2] === 'status') {

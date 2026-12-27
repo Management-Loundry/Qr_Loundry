@@ -16,9 +16,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - run: npm run check
+      - run: npm run test:v02
       - name: Dry-run build Worker
         run: npx wrangler deploy --dry-run
 
@@ -42,14 +43,12 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Migrasi database D1
         if: steps.cf.outputs.ready == 'true'
-        continue-on-error: true
         run: npx wrangler d1 migrations apply DB --remote
       - name: Deploy Worker
         if: steps.cf.outputs.ready == 'true'
         run: npx wrangler deploy
       - name: Sinkron secret Worker (hanya yang diisi)
         if: steps.cf.outputs.ready == 'true'
-        continue-on-error: true
         env:
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
@@ -61,5 +60,4 @@ jobs:
           done
       - name: Smoke test
         if: steps.cf.outputs.ready == 'true' && vars.APP_URL != ''
-        continue-on-error: true
         run: curl -fsS --retry 6 --retry-delay 5 "${{ vars.APP_URL }}/api/health"
