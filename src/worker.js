@@ -1,5 +1,6 @@
 import { toko } from './toko.js';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
+import { pbkdf2 } from 'node:crypto';
 const STATUS = ['Baru','Dijemput','Dicuci','Disetrika','Diantar','Selesai'];
 const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const rp = n => 'Rp' + Number(n).toLocaleString('id-ID');
@@ -73,10 +74,15 @@ async function push(env, title, body) {
 const shape = o => ({ ...o, items: JSON.parse(o.items), history: JSON.parse(o.history) });
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('');
 async function hash(v) { return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))); }
+// Workers production caps a Web Crypto PBKDF2 call at 100,000 iterations.
+// Store the algorithm and work factor so future upgrades do not reinterpret old hashes.
+const PASSWORD_ITERATIONS = 100000;
+const PASSWORD_FORMAT = /^pbkdf2-sha256\$100000\$([a-f0-9]{32})\$([a-f0-9]{64})$/;
+const LEGACY_PASSWORD_FORMAT = /^([a-f0-9]{32}):([a-f0-9]{64})$/;
 async function passwordHash(password, salt = crypto.getRandomValues(new Uint8Array(16))) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:120000,hash:'SHA-256'},key,256);
-  return hex(salt) + ':' + hex(bits);
+  const bits = await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:PASSWORD_ITERATIONS,hash:'SHA-256'},key,256);
+  return `pbkdf2-sha256$${PASSWORD_ITERATIONS}$${hex(salt)}$${hex(bits)}`;
 }
 function equalHash(a, b) {
   if (a.length !== b.length) return false;
@@ -85,10 +91,19 @@ function equalHash(a, b) {
   return difference === 0;
 }
 async function verifyPassword(password, stored) {
-  if (!/^[a-f0-9]{32}:[a-f0-9]{64}$/.test(String(stored || ''))) return false;
-  const [saltHex] = stored.split(':');
+  const current = PASSWORD_FORMAT.exec(String(stored || ''));
+  const legacy = !current && LEGACY_PASSWORD_FORMAT.exec(String(stored || ''));
+  if (!current && !legacy) return false;
+  const [, saltHex, digest] = current || legacy;
   const salt = new Uint8Array(saltHex.match(/.{2}/g).map(x=>parseInt(x,16)));
-  return equalHash(await passwordHash(password, salt), stored);
+  if (current) return equalHash(await passwordHash(password, salt), stored);
+  // Existing records used 120,000 iterations and no version prefix. Do not change
+  // their work factor or silently invalidate them. Node crypto is supported by
+  // the existing nodejs_compat flag; only use it for legacy verification.
+  const bits = await new Promise((resolve, reject) => {
+    pbkdf2(password, salt, 120000, 32, 'sha256', (err, value) => err ? reject(err) : resolve(value));
+  });
+  return equalHash(hex(bits), digest);
 }
 const ownerSecretReady = env => typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length >= 8 && env.ADMIN_PASSWORD.length <= 200;
 function bearer(req) {
@@ -106,10 +121,10 @@ async function limited(env, req, name, max, windowMs) {
 }
 const TOO_MANY = () => J({ error: 'Terlalu banyak permintaan. Coba lagi beberapa menit lagi.' }, 429);
 async function ensureOwner(env) {
-  const row = await env.DB.prepare('select id,password_hash from users where username=?').bind('owner').first();
+  const row = await env.DB.prepare('select id,password_hash,role,active from users where username=?').bind('owner').first();
   // Keep the existing owner record and revoke stale sessions when its secret changes.
   if (row) {
-    if (!(await verifyPassword(env.ADMIN_PASSWORD, row.password_hash))) {
+    if (!PASSWORD_FORMAT.test(row.password_hash) || row.role !== 'owner' || !row.active || !(await verifyPassword(env.ADMIN_PASSWORD, row.password_hash))) {
       await env.DB.batch([
         env.DB.prepare("update users set password_hash=?, role='owner', active=1 where id=?").bind(await passwordHash(env.ADMIN_PASSWORD), row.id),
         env.DB.prepare("delete from sessions where user_id=?").bind(row.id)
@@ -166,7 +181,10 @@ export default {
           await ensureOwner(env);
         }
         const u = await env.DB.prepare('select * from users where username=? and active=1').bind(username).first();
-        if (!u || !(await verifyPassword(password, u.password_hash))) return J({error:'Username atau password salah'},401);
+        // Owner credentials were already checked against the runtime Secret above,
+        // and ensureOwner just synchronized/verified that record. Avoid a second
+        // expensive PBKDF2 call on the same request (Workers Free CPU budget).
+        if (!u || (username === 'owner' ? u.role !== 'owner' : !(await verifyPassword(password, u.password_hash)))) return J({error:'Username atau password salah'},401);
         const t = token(), expires = Date.now() + 7*86400000;
         await env.DB.prepare('insert into sessions(token_hash,user_id,expires,created) values(?,?,?,?)').bind(await hash(t),u.id,expires,Date.now()).run();
         return J({token:t, expires, user:{id:u.id,username:u.username,role:u.role,name:u.name}});
