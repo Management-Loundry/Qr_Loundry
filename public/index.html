@@ -1,5 +1,5 @@
-<!DOCTYPE html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/toko.css"><link rel="stylesheet" href="/blue-theme.css"><meta name="theme-color" content="#17365d"><title>Toko</title>
-<body class="theme-store"><header><span id="lg"></span><b id="nm"></b><input id="cari" placeholder="Cari produk"><a href="/laundry.html">Laundry</a><a href="#bayar" id="jml">Keranjang (0)</a></header>
+<!DOCTYPE html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/toko.css"><title>Toko</title>
+<header><span id="lg"></span><b id="nm"></b><input id="cari" placeholder="Cari produk"><a href="/laundry.html">Laundry</a><a href="#bayar" id="jml">Keranjang (0)</a></header>
 <main><div class="hero"><div class="slide" id="ban"></div><div id="side"></div></div>
 <section><h3>Kategori</h3><div class="cats" id="cats"></div></section>
 <section><h3>Produk</h3><div class="grid" id="list"></div></section>
@@ -36,4 +36,4 @@ $('#ai').onclick=()=>$('#dlg').showModal();$('#cx').onclick=()=>$('#dlg').close(
 $('#cs').onclick=async()=>{const t=$('#cm').value.trim();if(!t)return;$('#cm').value='';say('Anda: '+t);const w=say('...');w.textContent=(await api('toko/chat',{message:t})).reply};
 $('#cm').onkeydown=e=>e.key==='Enter'&&$('#cs').click();
 </script>
-</body></html>
+</html>

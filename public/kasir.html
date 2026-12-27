@@ -1,5 +1,22 @@
-<!DOCTYPE html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/toko.css"><link rel="stylesheet" href="/blue-theme.css"><meta name="theme-color" content="#17365d"><title>Toko</title>
-<body class="theme-pos"><header><span id="lg"></span><b id="nm">Kasir</b><button data-tab="pos">Kasir</button><button data-tab="ord">Pesanan</button><button data-tab="prd">Produk</button><button data-tab="set">Tampilan</button></header>
+<!DOCTYPE html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/toko.css"><title>Toko</title>
+<script>
+(function(){
+  function returnToOwnerApp(){
+    let app=false;
+    try{
+      app=!!(window.NativeBridge||window.NativePrinter||(window.Capacitor&&typeof Capacitor.isNativePlatform==='function'&&Capacitor.isNativePlatform()));
+      if(!app&&/\bwv\b/i.test(navigator.userAgent))app=sessionStorage.getItem('qr-owner-apk')==='1';
+    }catch(e){}
+    if(app)location.replace('/admin.html');
+    return app;
+  }
+  if(!returnToOwnerApp()){
+    document.addEventListener('DOMContentLoaded',returnToOwnerApp,{once:true});
+    window.addEventListener('pageshow',returnToOwnerApp);
+  }
+})();
+</script>
+<header><span id="lg"></span><b id="nm">Kasir</b><button data-tab="pos">Kasir</button><button data-tab="ord">Pesanan</button><button data-tab="prd">Produk</button><button data-tab="set">Tampilan</button></header>
 <main><section id="login" hidden><h3>Masuk</h3><input id="us" placeholder="Username"> <input id="pw" type="password" placeholder="Password"> <button id="in">Masuk</button></section>
 <section id="pos" hidden><div class="row"><input id="scan" placeholder="Scan barcode atau cari nama, lalu Enter"><button id="byr">Bayar</button></div><div id="cart"></div><div class="grid" id="list"></div></section>
 <section id="ord" hidden></section>
@@ -41,4 +58,4 @@ if(d.new){D.cfg[d.new].push({n:''});settings()}if(d.rm){D.cfg[d.rm].splice(d.i,1
 if(d.simpan)send('toko/settings',D.cfg).then(ok=>ok&&alert('Tampilan tersimpan'))};
 $('#in').onclick=async()=>{const r=await api('auth/login',{username:$('#us').value,password:$('#pw').value});if(r.error)return alert(r.error);localStorage.tk=r.token;load()};
 load();
-</script></body></html>
+</script></html>
