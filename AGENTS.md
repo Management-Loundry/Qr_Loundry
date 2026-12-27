@@ -46,7 +46,7 @@ Fitur yang disebut dalam README: pemesanan, pengelolaan layanan dan status, peng
 | Tahap | Fokus dan syarat lulus | Status |
 |---|---|---|
 | V01 | Inventaris fitur saat ini, audit kode/konfigurasi, baseline pengujian, petakan error yang dilaporkan. | Audit awal selesai; uji integrasi menunggu V02 |
-| V02 | Keamanan dan koneksi online: login, role owner/admin/kasir, sesi, D1, binding & Secrets, koneksi repo baru ke Cloudflare tanpa kehilangan data. | Berikutnya; perbaiki target deployment dahulu |
+| V02 | Keamanan dan koneksi online: login, role owner/admin/kasir, sesi, D1, binding & Secrets, koneksi repo baru ke Cloudflare tanpa kehilangan data. | Berjalan; repo Cloudflare sudah benar, keamanan dan D1 menunggu |
 | V03 | Alur transaksi: QR pelanggan, pesanan, layanan/tarif, ongkir, status cucian, pencarian, sinkron antarperangkat, validasi input dan pencegahan duplikasi. | Belum diuji |
 | V04 | Operasional kasir: struk/printer thermal Bluetooth, pengeluaran, laporan omzet dan rekonsiliasi; perbaiki fitur yang ada dahulu. | Belum diuji |
 | V05 | APK/PWA: build owner/customer, URL tujuan, instalasi dan pembaruan, notifikasi foreground/background sesuai kemampuan platform. | Belum diuji |
@@ -101,9 +101,18 @@ Sebelum mulai, baca catatan terakhir dan pilih target terkecil yang menyelesaika
 - BELUM DIUJI: build Wrangler dry-run dengan dependensi asli, seluruh alur transaksi, role/session dengan D1 nyata, build/install APK, printer dan notifikasi. Tidak ada data produksi yang dibaca atau diubah.
 
 **Prioritas V02:**
-1. Pastikan Cloudflare Builds memilih repo organisasi dan branch main, gunakan token build khusus QR Laundry dengan izin minimum; tahan build otomatis selama persiapan.
+1. Koneksi repo organisasi dan branch main sudah benar (lihat catatan terbaru); build otomatis nonaktif. Verifikasi token build khusus QR Laundry dengan izin minimum sebelum mengaktifkan kembali.
 2. Siapkan perubahan keamanan di branch/PR sebelum merge produksi, nonaktifkan bypass, konfigurasi password owner melalui Secret, uji akun dan role.
 3. Pastikan database D1 lama yang benar beserta backup dan binding DB. Verifikasi migrasi aman dan readiness sebelum deploy, hindari perubahan proyek Cafe/Jam Masjid.
 4. Setelah deploy yang diizinkan, verifikasi health, D1 dan alur inti; lanjut V03 hanya setelah V02 lulus.
 
 **Perubahan sesi:** hanya catatan AGENTS.md. Tidak ada perubahan program, database, pengaturan Cloudflare, atau deployment. Pekerjaan berikutnya: V02, dimulai dari persiapan keamanan dan pembetulan koneksi repository.
+
+
+### 27 Desember 2026 — V02 pembetulan koneksi Cloudflare (selesai)
+- Dengan izin pemilik, koneksi repository lama diputus dari Worker qr-loundry tanpa menghapus repository atau Worker.
+- Cloudflare Workers and Pages diotorisasi hanya untuk Management-Loundry/Qr_Loundry pada organisasi tersebut; verifikasi GitHub Mobile diselesaikan pemilik.
+- Dashboard Builds production terverifikasi menunjukkan Management-Loundry/Qr_Loundry, branch main, dan Disable builds aktif. Build otomatis sengaja ditahan sampai keamanan login dan D1 siap.
+- Token build baru belum dapat diverifikasi karena pengaturan build tersembunyi ketika dinonaktifkan. Jangan memakai token proyek lain. Runtime variables/secrets dan binding masih kosong.
+- Tidak ada perubahan kode, deploy, migrasi, maupun penghapusan database pada sesi ini. Proyek Cafe dan Jam Masjid tidak diubah.
+- Berikutnya: persiapan perubahan autentikasi di branch V02, identifikasi D1 lama dan backup, secret owner, validasi token serta pengujian sebelum rilis yang disetujui.
