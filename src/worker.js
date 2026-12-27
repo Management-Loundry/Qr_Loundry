@@ -1,4 +1,5 @@
 import { toko } from './toko.js';
+import { marketplace } from './marketplace.js';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { pbkdf2 } from 'node:crypto';
 const STATUS = ['Baru','Dijemput','Dicuci','Disetrika','Diantar','Selesai'];
@@ -162,6 +163,7 @@ export default {
   async fetch(req, env, ctx) {
     const p = new URL(req.url).pathname, m = req.method;
     try {
+      if (p === '/api/market' || p.startsWith('/api/market/')) return await marketplace(req, env);
       if (p.startsWith('/api/') && p !== '/api/health') {
         if (!env.DB) return J({ error: 'Database D1 belum terhubung (binding bernama DB)' }, 500);
         await ensureSchema(env);

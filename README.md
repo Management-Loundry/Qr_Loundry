@@ -95,3 +95,22 @@ Catatan: perubahan ini menambahkan autentikasi sesi dan akun staf. Setelah deplo
 - `/api/health` mengembalikan HTTP 503 bila binding D1 belum siap, tabel inti belum tersedia, atau secret owner belum dikonfigurasi. Tidak mengubah database dan tidak mengembalikan nilai secret.
 - Migrasi `0005_shop_baseline.sql` menyiapkan tabel toko yang sebelumnya dibuat otomatis. Tidak menghapus data.
 - Untuk rilis baru: pastikan target D1 benar, backup jika ada data, migrasi berhasil, secret owner tersedia, dan token khusus Worker sudah terverifikasi. Jangan aktifkan Builds produksi tanpa persetujuan rilis.
+
+## V07 — Fondasi marketplace (agen, kurir dan Super Admin)
+
+Modul baru dipisah dari Owner Laundry dan toko lama. Halaman:
+- `/superadmin.html` — persetujuan akun, penangguhan, tarif global/per toko, simulasi, audit.
+- `/seller.html` — pendaftaran mandiri, status, profil satu toko per agen, tarif efektif setelah disetujui.
+- `/courier.html` — pendaftaran, status, profil dan ketersediaan setelah disetujui.
+
+**Aktivasi terkontrol:** halaman baru dapat dibuka tetapi semua API marketplace menolak akses sampai `MARKET_ENABLED=true`, autentikasi terkonfigurasi dan tabel D1 tersedia. Selalu cadangkan D1 (Time Travel/bookmark), uji lokal, verifikasi target, lalu jalankan hanya migrasi aditif `0006_marketplace_foundation.sql` terhadap DB QR Laundry. Jangan reset/menghapus tabel lama. Periksa `/api/market/health` (HTTP 200 jika enabled/configured/schema true) serta `/api/health` lama.
+
+Runtime Settings Cloudflare Worker (bukan build variable):
+- `MARKET_AUTH_KEY` — Secret acak 32 byte sebagai 64 karakter hex. Digunakan sebagai pepper untuk PBKDF2 dan autentikasi sesi. Jangan pernah commit/kirim ke chat. **Pertahankan kunci ini**; menggantinya membuat hash password agen/kurir dan sesi lama tidak dapat digunakan (akan perlu proses pemulihan/reset akun yang belum dibuat pada V07). Cadangkan secara privat melalui prosedur pengelola.
+- Pilihan standar: `MARKET_ADMIN_PASSWORD` Secret baru yang berbeda dari `ADMIN_PASSWORD`, 16–128 karakter. Login username `superadmin`.
+- Sesuai keputusan pemilik 27 Desember 2026: gunakan sandi Owner yang telah ada dengan variable `MARKET_USE_OWNER_PASSWORD=true` secara eksplisit; tidak perlu menyalin nilai `ADMIN_PASSWORD` atau membuat password terpisah. Username tetap `superadmin`. Sandi ini kini juga bisa membuka Super Admin; jangan dibagikan kepada staf. Sesi Owner Laundry tetap tidak diterima di API marketplace. Mengganti sandi Owner membatalkan sesi Super Admin dalam mode ini.
+- `MARKET_ENABLED=true` hanya setelah konfigurasi, migrasi dan pengujian. Untuk menutup modul marketplace gunakan false; fitur lama tetap berjalan. Jangan mengganti variabel/binding proyek lain.
+
+Alur: agen/kurir daftar dengan username dan password masing-masing (min. 12 karakter). Status pending; login untuk melihat status/profil sendiri. Super Admin menyetujui atau menolak; pengguna login ulang sesudah perubahan status. Agen aktif tetap terbatas pada satu toko sendiri. Kurir aktif dapat mengubah kesiapan; belum ada tugas pengiriman (V09). Super Admin memilih mode komisi saja/ongkir saja/kombinasi. Tarif awal kosong; toko mewarisi tarif global atau mendapat override sendiri, revisi terlindung dari penulisan basi. Komisi disimpan sebagai basis point (5% = 500); nominal integer rupiah. Simulasi tidak membuat order, menagih, atau mencairkan uang. V08 baru menambahkan katalog produk multi-agen dan checkout, V09 pekerjaan laundry dan tugas kurir, V10 APK agen/kurir.
+
+Tes sebelum rilis: `npm run check && npm run test:v02 && npm run test:v07 && npx wrangler deploy --dry-run`. V07 tes mencakup database lama, isolasi akun/ID tenant, pembatas laju dan sesi, persetujuan, ketiga mode biaya, override dan revisi. Untuk staging gunakan D1 lokal, secret fiktif, dan jangan memakai data produksi. Pada Workers Free batas WebCrypto terverifikasi 100k; password agen/kurir menggunakan salt + keyed pepper domain-terpisah. Lakukan evaluasi KDF, kebijakan pemulihan password, anti-abuse/rate limit dan biaya host sebelum peluncuran marketplace massal.
