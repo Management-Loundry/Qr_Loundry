@@ -1,6 +1,7 @@
 name = "qr-loundry"
 main = "src/worker.js"
 compatibility_date = "2025-06-01"
+compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 keep_vars = true
 
@@ -15,9 +16,9 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "qr-loundry"
-database_id = "40cfd5e3-3ed4-4585-a3ca-b14263e35fc7"
+database_id = "e3daafb9-4539-466a-b219-c5c11d53be2a"
 migrations_dir = "migrations"
 
-# SEMENTARA: masuk tanpa login. Ubah ke "false" atau hapus baris ini untuk mengaktifkan login lagi.
+# Authentication is mandatory; ADMIN_PASSWORD must be stored as a Worker secret.
 [vars]
-BYPASS_LOGIN = "true"
+BYPASS_LOGIN = "false"

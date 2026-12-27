@@ -24,3 +24,8 @@ CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires);
 CREATE TABLE IF NOT EXISTS rate_limits(k TEXT PRIMARY KEY, n INTEGER NOT NULL, exp INTEGER NOT NULL);
 
 CREATE TABLE IF NOT EXISTS expenses(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, amount INTEGER NOT NULL, d TEXT NOT NULL, created INTEGER NOT NULL);
+
+-- Create tables required by the existing online shop without modifying existing records.
+CREATE TABLE IF NOT EXISTS shop_products(id integer primary key autoincrement,name text not null,cat text,price integer not null,cost integer default 0,stock integer not null default 0 check(stock>=0),barcode text,img text,active integer default 1);
+CREATE TABLE IF NOT EXISTS shop_orders(code text primary key,src text,name text,phone text,address text,items text,total integer,ongkir integer,courier text,pay text,status text,created integer);
+CREATE TABLE IF NOT EXISTS shop_img(id text primary key,data text);

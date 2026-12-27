@@ -1,23 +1,23 @@
 # Laundry QR — GitHub + Cloudflare + Gemini
 
 ## Memasang versi ini ke Cloudflare `qr-loundry` yang sudah ada
-1. GitHub → repo `Qr_Loundry` → hapus isi lama (atau timpa), lalu **Add file → Upload files** dengan isi folder ini. Cloudflare yang terhubung ke GitHub akan deploy otomatis.
+1. Gunakan repo `Management-Loundry/Qr_Loundry`. Simpan perubahan melalui branch/PR dan tinjau diff; jangan hapus kode lama. Aktifkan deployment otomatis hanya setelah uji dan persetujuan rilis.
 2. Cloudflare → Workers & Pages → `qr-loundry` → Settings → **Variables and secrets** → tambah secret `ADMIN_PASSWORD` (password owner, min. 8 karakter) dan `GEMINI_API_KEY` (kunci Gemini). Hapus secret salah nama `GEMINI_MODEL` jika berisi kunci. Klik **Deploy**.
 3. Pastikan Settings → Bindings ada **D1 bernama `DB`** yang menunjuk ke database `qr-loundry`.
-4. Buka `/admin.html` → login `owner` + `ADMIN_PASSWORD`. **Tabel database dibuat otomatis**, tidak perlu menjalankan SQL manual.
+4. Buka `/admin.html` → login `owner` + `ADMIN_PASSWORD`. Jalankan migrasi D1 sebelum rilis agar health check mengenali kesiapan semua tabel; backend tetap mempertahankan inisialisasi tabel lama.
 
-**Mode tanpa login (sementara):** `wrangler.toml` berisi `BYPASS_LOGIN = "true"`, jadi `/admin.html` langsung terbuka tanpa password. Untuk mengamankan kembali, ubah menjadi `"false"` (atau hapus baris itu) lalu commit.
+**Autentikasi wajib (V02):** akses owner, admin, dan kasir selalu membutuhkan sesi login yang sah. Simpan `ADMIN_PASSWORD` (8–200 karakter) sebagai Secret Cloudflare. Jangan memakai mode bypass di produksi.
 
 **Printer thermal Bluetooth (APK):** pasangkan printer lebih dulu di Pengaturan > Bluetooth HP, lalu di aplikasi buka tab Printer > Hubungkan Bluetooth > pilih printer > Cetak Uji Struk. Butuh APK versi terbaru (otomatis dibuild GitHub Actions saat `apk/` berubah; uninstall APK lama sebelum install yang baru). Di Chrome biasa hanya printer BLE yang bisa dicari.
 
 Catatan: pengeluaran kini tersimpan di database (sinkron antar HP). Variabel `VAPID_*` di dashboard dipertahankan (`keep_vars`). Notifikasi push hanya aktif bila `VAPID_PUBLIC`, `VAPID_PRIVATE`, dan `VAPID_EMAIL` terisi.
 
-Satu Cloudflare Worker melayani web pelanggan (`public/index.html`), aplikasi owner PWA (`public/admin.html`), API (`src/worker.js`), database D1, Web Push, dan AI Gemini.
-Kode di GitHub → GitHub Actions → otomatis migrasi D1 + deploy ke Cloudflare.
+Satu Cloudflare Worker melayani toko pelanggan (`public/index.html`), pesanan laundry (`public/laundry.html`), kasir toko (`public/kasir.html`), aplikasi owner PWA (`public/admin.html`), API (`src/worker.js`, `src/toko.js`), database D1, Web Push, dan AI Gemini.
+Kode di GitHub → Cloudflare Workers Builds (jalur produksi utama). GitHub Actions menjalankan pemeriksaan; deployment alternatif hanya melalui workflow_dispatch secara sengaja.
 
-## Cara tercepat (1 perintah)
+## Cara tercepat (Node.js 22.19+; disarankan Node 24)
 ```bash
-npm install
+npm ci
 npx wrangler login
 npm run setup     # tanya password owner + Gemini API key, buat kunci push, migrasi D1, deploy, simpan secret
 ```
@@ -26,7 +26,7 @@ Kunci Gemini disimpan sebagai **secret Cloudflare** (dan `.dev.vars` lokal yang 
 ## Deploy manual (langkah demi langkah)
 
 ### 1. Cloudflare
-1. `npm install` lalu `npx wrangler login`
+1. `npm ci` lalu `npx wrangler login`
 2. Database D1 `qr-loundry` sudah tertaut di `wrangler.toml`. Jika membuat baru: `npx wrangler d1 create qr-loundry` → salin `database_id`.
 3. Kunci push: `npx web-push generate-vapid-keys` → public key ke `VAPID_PUBLIC` di `wrangler.toml`, private key jadi secret `VAPID_PRIVATE`. Ubah juga `VAPID_EMAIL`.
 4. Buat **API Token**: Cloudflare Dashboard → My Profile → API Tokens → template *Edit Cloudflare Workers* (tambahkan izin *D1 → Edit*). Catat juga **Account ID** (Workers & Pages → kanan).
@@ -36,14 +36,14 @@ Kunci Gemini disimpan sebagai **secret Cloudflare** (dan `.dev.vars` lokal yang 
 2. Repo → Settings → Secrets and variables → Actions → **Secrets**:
    `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ADMIN_PASSWORD`, `VAPID_PRIVATE`, `GEMINI_API_KEY` (opsional, gratis di https://aistudio.google.com/apikey).
 3. Tab **Variables** → `APP_URL` = `https://qr-loundry.<akun>.workers.dev` (tanpa `/` di akhir; dipakai untuk smoke test dan build APK).
-4. Setiap push ke `main` menjalankan `.github/workflows/deploy.yml`: cek sintaks → dry-run → migrasi D1 → deploy → sinkron secret → tes `/api/health`. Pull request hanya menjalankan pengecekan. Tanpa secret Cloudflare, tahap deploy dilewati (tidak error).
+4. Push ke `main` dan pull request hanya menjalankan pengecekan. Deployment GitHub Actions adalah alternatif manual melalui workflow_dispatch, setelah Cloudflare Workers Builds dinonaktifkan untuk menghindari deployment ganda. Tanpa secret Cloudflare, tahap deploy dilewati.
 
 ### 3. Pakai
 Buka `/admin.html` → login `owner` + `ADMIN_PASSWORD` → Pengaturan (nama, logo, warna, info AI) → QR muncul, cetak. Tekan **Aktifkan notifikasi HP**.
 Custom domain: Worker → Settings → Domains & Routes. iPhone: Safari → Bagikan → Tambah ke Layar Utama dulu, baru aktifkan notifikasi.
 
-### Alternatif: Cloudflare Workers Builds (tanpa GitHub Actions)
-Worker `qr-loundry` → Settings → Builds → Connect GitHub, branch `main`, build command `npm install`, deploy command `npx wrangler deploy`. Migrasi D1 harus dijalankan manual (`npm run migrate`). Memakai keduanya sekaligus aman, hanya redundan.
+### Jalur produksi utama: Cloudflare Workers Builds
+Worker `qr-loundry` → Settings → Builds → Connect GitHub, branch `main`, build command `npm ci`, deploy command `npx wrangler deploy`. Migrasi D1 harus dijalankan manual (`npm run migrate`). Pilih satu jalur deployment produksi agar tidak ada build dan deploy rangkap.
 
 ## Migrasi database
 `migrations/` berisi SQL idempoten (`IF NOT EXISTS`) sehingga aman untuk database lama yang sudah berisi pesanan: `0001_init` (tabel dasar), `0002_multi_device` (akun & sesi), `0003_rate_limit` (pembatas laju). Jalankan manual dengan `npm run migrate`. Database lama tanpa kolom `fee`: `npx wrangler d1 execute qr-loundry --remote --command "ALTER TABLE orders ADD COLUMN fee INTEGER DEFAULT 0"`.
@@ -87,3 +87,9 @@ APK dibuat otomatis oleh GitHub Actions (`.github/workflows/build-apk.yml`), tid
 
 Catatan: perubahan ini menambahkan autentikasi sesi dan akun staf. Setelah deploy pertama, jangan menghapus tabel `orders`, `services`, atau `settings`; data lama tetap dipertahankan.
 
+
+## V02 — pemeriksaan kesiapan dan keamanan
+- `npm run check` memeriksa sintaks Worker. `npm run test:v02` (Node 22.19+ dan dependensi terpasang) menguji login, role, sesi, migrasi, dan readiness memakai database SQLite sementara dengan adapter D1 lokal.
+- `/api/health` mengembalikan HTTP 503 bila binding D1 belum siap, tabel inti belum tersedia, atau secret owner belum dikonfigurasi. Tidak mengubah database dan tidak mengembalikan nilai secret.
+- Migrasi `0005_shop_baseline.sql` menyiapkan tabel toko yang sebelumnya dibuat otomatis. Tidak menghapus data.
+- Untuk rilis baru: pastikan target D1 benar, backup jika ada data, migrasi berhasil, secret owner tersedia, dan token khusus Worker sudah terverifikasi. Jangan aktifkan Builds produksi tanpa persetujuan rilis.
