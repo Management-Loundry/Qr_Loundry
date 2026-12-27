@@ -46,7 +46,7 @@ Fitur yang disebut dalam README: pemesanan, pengelolaan layanan dan status, peng
 | Tahap | Fokus dan syarat lulus | Status |
 |---|---|---|
 | V01 | Inventaris fitur saat ini, audit kode/konfigurasi, baseline pengujian, petakan error yang dilaporkan. | Audit awal selesai; uji integrasi menunggu V02 |
-| V02 | Keamanan dan koneksi online: login, role owner/admin/kasir, sesi, D1, binding & Secrets, koneksi repo baru ke Cloudflare tanpa kehilangan data. | Berjalan; repo Cloudflare sudah benar, keamanan dan D1 menunggu |
+| V02 | Keamanan dan koneksi online: login, role owner/admin/kasir, sesi, D1, binding & Secrets, koneksi repo baru ke Cloudflare tanpa kehilangan data. | Berjalan; D1 baru siap skema, draft perbaikan tersedia, rilis ditahan |
 | V03 | Alur transaksi: QR pelanggan, pesanan, layanan/tarif, ongkir, status cucian, pencarian, sinkron antarperangkat, validasi input dan pencegahan duplikasi. | Belum diuji |
 | V04 | Operasional kasir: struk/printer thermal Bluetooth, pengeluaran, laporan omzet dan rekonsiliasi; perbaiki fitur yang ada dahulu. | Belum diuji |
 | V05 | APK/PWA: build owner/customer, URL tujuan, instalasi dan pembaruan, notifikasi foreground/background sesuai kemampuan platform. | Belum diuji |
@@ -116,3 +116,13 @@ Sebelum mulai, baca catatan terakhir dan pilih target terkecil yang menyelesaika
 - Token build baru belum dapat diverifikasi karena pengaturan build tersembunyi ketika dinonaktifkan. Jangan memakai token proyek lain. Runtime variables/secrets dan binding masih kosong.
 - Tidak ada perubahan kode, deploy, migrasi, maupun penghapusan database pada sesi ini. Proyek Cafe dan Jam Masjid tidak diubah.
 - Berikutnya: persiapan perubahan autentikasi di branch V02, identifikasi D1 lama dan backup, secret owner, validasi token serta pengujian sebelum rilis yang disetujui.
+
+
+### 27 Desember 2026 — V02 database baru dan draft keamanan
+- Dashboard akun Cloudflare untuk Worker QR Laundry menunjukkan 0 database D1. Pemilik mengizinkan membuat database baru yang kosong; riwayat lama tidak dipindahkan.
+- D1 `qr-loundry` dibuat dengan lokasi otomatis bawaan Cloudflare. ID baru dicatat di `wrangler.toml` branch V02. Console D1 berhasil menjalankan DDL idempoten dan SELECT verifikasi menunjukkan 11 tabel aplikasi (expenses, orders, push_subs, rate_limits, services, sessions, settings, shop_img, shop_orders, shop_products, users), selain tabel internal Cloudflare. Tidak ada data contoh/akun yang dimasukkan. Ini pembuatan skema langsung; histori migrasi Wrangler belum dicatat, migrasi idempoten aman diuji sebelum diterapkan ke target ini.
+- Draft PR #1: https://github.com/Management-Loundry/Qr_Loundry/pull/1 — branch `v02-security-d1`, commit `d66eee0a0957005c491e4d547a300aa6867b9ed4`.
+- Perubahan draft: sesi wajib untuk staf, validasi password/role, pembatasan metode perubahan data, pencabutan sesi owner setelah pembaruan password berhasil disinkronkan, readiness API yang mengecek D1/skema/konfigurasi owner, migrasi 0005 untuk toko, dan tes regresi. Workflow CI menambahkan tes V02 dan tidak lagi menyembunyikan kegagalan migrasi/deploy smoke test. Semua modul web dan APK lama dipertahankan.
+- Hasil uji lokal: npm run check dan sintaks toko lulus, 9 tes (1 induk + 8 subtes) lulus dengan Node 24, adapter D1 berbasis SQLite in-memory dan stub dependensi Web Push (notifikasi tidak diuji). Semua 8 file perubahan terverifikasi di branch. Belum ada run GitHub Actions untuk branch ini saat diperiksa; Wrangler dry-run dan pengujian Worker D1 langsung masih menunggu.
+- **Produksi:** tidak di-merge, tidak deploy, build otomatis tetap nonaktif dan binding DB belum dipasang pada kode produksi lama. Secret owner dan token build khusus perlu konfigurasi aman. Tidak menyimpan password atau token di GitHub.
+- Berikutnya: verifikasi CI/dry-run dengan dependensi asli, konfigurasi secret owner, token build minimum untuk Worker QR Laundry, jalankan migrasi melalui jalur rilis yang dipilih, uji staging dan minta izin rilis; baru gunakan binding DB pada kode aman. Jangan ubah proyek Cafe/Jam Masjid.
