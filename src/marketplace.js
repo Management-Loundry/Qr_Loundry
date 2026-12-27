@@ -1,3 +1,4 @@
+import { commerce } from './market-commerce.js';
 // V07 marketplace. This module intentionally does not use the legacy laundry
 // auth, users, sessions, shop products, orders or settings.
 const PREFIX = '/api/market';
@@ -311,6 +312,7 @@ export async function marketplace(req,env) {
     if(!enabled(env)||!configured(env))fail(503,'Marketplace belum diaktifkan oleh pengelola.');
     if(!env.DB)fail(503,'Database marketplace belum siap.');
     const db=env.DB,key=await keyFor(env);
+    if(path.startsWith('/v08/'))return await commerce(req,env,{json,fail,bad,body,only,str,username,password,phone,integer,rows,select,stmt,changes,sha,mac,key,hashPassword,verifyPassword,limit,auth,requireRole,storeOwn,effectiveFee,feeQuote,rand,hex,eq,ID});
     const reg=/^\/register\/(seller|courier)$/.exec(path);
     if(reg&&method==='POST')return await register(req,db,key,reg[1]);
     if(path==='/auth/login'&&method==='POST')return await login(req,db,key,env);
