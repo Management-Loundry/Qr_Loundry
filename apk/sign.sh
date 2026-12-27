@@ -33,8 +33,9 @@ for app in customer owner; do
     --out "$OUTPUT" "$TEMP/aligned.apk"
   "$TOOLS/zipalign" -c -P 16 4 "$OUTPUT"
   "$SIGNER" verify --verbose --print-certs "$OUTPUT" > "$TEMP/verification.txt"
-  cat "$TEMP/verification.txt"
-  DIGEST="$(awk 'BEGIN { IGNORECASE=1 } /certificate SHA-?256 digest[[:space:]]*:/ { sub(/^[^:]*:/, ""); gsub(/[^[:xdigit:]]/, ""); print tolower($0) }' "$TEMP/verification.txt")"
+  grep -E '^(Verifies|Verified using v[123]|Number of signers:|.*certificate SHA-256 digest:)' "$TEMP/verification.txt"
+  DIGEST="$(sed -nE 's/^.*certificate SHA-256 digest:[[:space:]]*([[:xdigit:]:]+)[[:space:]]*$/\1/p' "$TEMP/verification.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]' | sort -u)"
+  grep -qx 'Number of signers: 1' "$TEMP/verification.txt" || { echo "APK harus memiliki satu penandatangan"; exit 1; }
   if [[ "$DIGEST" != "$EXPECTED" ]]; then
     printf 'Fingerprint APK tidak cocok (diharapkan %s; terdeteksi %s)\n' "$EXPECTED" "$DIGEST"
     exit 1
