@@ -3,7 +3,7 @@ const T = [
   'create table if not exists shop_orders(code text primary key,src text,name text,phone text,address text,items text,total integer,ongkir integer,courier text,pay text,status text,created integer)',
   'create table if not exists shop_img(id text primary key,data text)'
 ];
-const DEF = { name: 'Loundry & online Shope', color: '#ee5a1f', logo: '', side: '', banners: [], cats: ['Sembako', 'Jajanan', 'Mainan', 'Lainnya'].map(n => ({ n })), pays: [{ n: 'Bayar di tempat (COD)' }, { n: 'QRIS', info: 'Scan lalu kirim bukti bayar' }], ships: [{ n: 'Antar toko', fee: 5000 }, { n: 'Ambil di toko', fee: 0 }] };
+const DEF = { name: 'Loundry & online Shope', color: '#2563eb', logo: '', side: '', banners: [], cats: ['Sembako', 'Jajanan', 'Mainan', 'Lainnya'].map(n => ({ n })), pays: [{ n: 'Bayar di tempat (COD)' }, { n: 'QRIS', info: 'Scan lalu kirim bukti bayar' }], ships: [{ n: 'Antar toko', fee: 5000 }, { n: 'Ambil di toko', fee: 0 }] };
 let ready;
 export async function toko(req, env, p, m, { J, currentUser, limited, gemini }) {
   const D = env.DB, q = (s, ...a) => D.prepare(s).bind(...a);
