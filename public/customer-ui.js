@@ -53,7 +53,7 @@ function cartView(){
    }
    if(pending){app.append(panel(products[0].store_name,h('p','Pesanan sebelumnya belum diketahui hasilnya. Coba kirim ulang dengan kunci yang sama agar tidak ganda.','alert'),btn('Periksa / kirim ulang',()=>finish(JSON.parse(pending)))));continue;}
    for(const p of products){const row=node('div','row between');add(row,add(node('div'),h('strong',p.name),h('p',money(p.price)+' × '+p.quantity,'muted')),add(node('div','row'),btn('−',async()=>{if(--p.quantity<=0)delete cart[p.id];persist();await render();},'secondary'),h('span',p.quantity),btn('+',async()=>{if(p.quantity>=Math.min(p.stock,100))throw Error('Stok tidak mencukupi.');p.quantity++;persist();await render();},'secondary')));list.append(row);}
-   const select=node('select');select.name='fulfillment';for(const [v,l] of [['pickup','Ambil sendiri di toko'],['delivery','Pengantaran manual']]){const o=h('option',l);o.value=v;select.append(o);}
+   const select=node('select');select.name='fulfillment';for(const [v,l] of [['pickup','Ambil sendiri di toko'],['delivery','Pengantaran']]){const o=h('option',l);o.value=v;select.append(o);}
    const address=f('Alamat pengantaran','address','textarea','',{maxlength:'400'});address.hidden=true;select.onchange=()=>{address.hidden=select.value==='pickup';quote=null;preview.replaceChildren();};address.oninput=()=>{quote=null;preview.replaceChildren();};
    add(form,add(node('label','field'),h('span','Metode pesanan'),select),address);
    const cartData=()=>({store_id:id,fulfillment:select.value,items:products.map(p=>({product_id:p.id,quantity:p.quantity}))});

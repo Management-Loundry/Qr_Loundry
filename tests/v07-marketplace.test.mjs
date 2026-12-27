@@ -30,7 +30,7 @@ test('V07 isolated marketplace: additive migration, approval, fees, tenant isola
  crypto.subtle.deriveBits=function(alg,...args){if(alg.name==='PBKDF2')assert.ok(alg.iterations<=100000);return derive.call(this,alg,...args);};
  try{
  await t.test('legacy database preserved, enabled flag and secret separation',async()=>{
-   apply(db,migrationFiles.filter(f=>!f.startsWith('0006')));
+   apply(db,migrationFiles.filter(f=>f.slice(0,4)<'0006'));
    db.sqlite.exec("insert into orders(code,name,phone,address,items,history,total,status,created) values('OLD','Fiktif','000','Uji','[]','[]',1000,'Baru',1)");
    db.sqlite.exec("insert into shop_products(name,price,stock) values('Lama',1000,3)");
    oldToken=(await check(env,'/api/auth/login',method('POST',{username:'owner',password:env.ADMIN_PASSWORD}),200)).token;
