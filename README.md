@@ -13,7 +13,7 @@
 Catatan: pengeluaran kini tersimpan di database (sinkron antar HP). Variabel `VAPID_*` di dashboard dipertahankan (`keep_vars`). Notifikasi push hanya aktif bila `VAPID_PUBLIC`, `VAPID_PRIVATE`, dan `VAPID_EMAIL` terisi.
 
 Satu Cloudflare Worker melayani toko pelanggan (`public/index.html`), pesanan laundry (`public/laundry.html`), kasir toko (`public/kasir.html`), aplikasi owner PWA (`public/admin.html`), API (`src/worker.js`, `src/toko.js`), database D1, Web Push, dan AI Gemini.
-Kode di GitHub → GitHub Actions → otomatis migrasi D1 + deploy ke Cloudflare.
+Kode di GitHub → Cloudflare Workers Builds (jalur produksi utama). GitHub Actions menjalankan pemeriksaan; deployment alternatif hanya melalui workflow_dispatch secara sengaja.
 
 ## Cara tercepat (Node.js 22.19+; disarankan Node 24)
 ```bash
@@ -36,13 +36,13 @@ Kunci Gemini disimpan sebagai **secret Cloudflare** (dan `.dev.vars` lokal yang 
 2. Repo → Settings → Secrets and variables → Actions → **Secrets**:
    `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ADMIN_PASSWORD`, `VAPID_PRIVATE`, `GEMINI_API_KEY` (opsional, gratis di https://aistudio.google.com/apikey).
 3. Tab **Variables** → `APP_URL` = `https://qr-loundry.<akun>.workers.dev` (tanpa `/` di akhir; dipakai untuk smoke test dan build APK).
-4. Setiap push ke `main` menjalankan `.github/workflows/deploy.yml`: cek sintaks → dry-run → migrasi D1 → deploy → sinkron secret → tes `/api/health`. Pull request hanya menjalankan pengecekan. Tanpa secret Cloudflare, tahap deploy dilewati (tidak error).
+4. Push ke `main` dan pull request hanya menjalankan pengecekan. Deployment GitHub Actions adalah alternatif manual melalui workflow_dispatch, setelah Cloudflare Workers Builds dinonaktifkan untuk menghindari deployment ganda. Tanpa secret Cloudflare, tahap deploy dilewati.
 
 ### 3. Pakai
 Buka `/admin.html` → login `owner` + `ADMIN_PASSWORD` → Pengaturan (nama, logo, warna, info AI) → QR muncul, cetak. Tekan **Aktifkan notifikasi HP**.
 Custom domain: Worker → Settings → Domains & Routes. iPhone: Safari → Bagikan → Tambah ke Layar Utama dulu, baru aktifkan notifikasi.
 
-### Alternatif: Cloudflare Workers Builds (tanpa GitHub Actions)
+### Jalur produksi utama: Cloudflare Workers Builds
 Worker `qr-loundry` → Settings → Builds → Connect GitHub, branch `main`, build command `npm ci`, deploy command `npx wrangler deploy`. Migrasi D1 harus dijalankan manual (`npm run migrate`). Pilih satu jalur deployment produksi agar tidak ada build dan deploy rangkap.
 
 ## Migrasi database
