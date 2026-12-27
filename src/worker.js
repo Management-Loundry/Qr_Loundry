@@ -1,3 +1,4 @@
+import { requiresV09Order, shopV09, workflowSelect, shapeWorkflow, laundryOrder, managedLaundry, laundryAdmin } from './dispatch.js';
 import { toko } from './toko.js';
 import { marketplace } from './marketplace.js';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
@@ -72,7 +73,7 @@ async function push(env, title, body) {
     } catch (e) {}
   }));
 }
-const shape = o => ({ ...o, items: JSON.parse(o.items), history: JSON.parse(o.history) });
+const shape = o => ({ ...shapeWorkflow(o), items: JSON.parse(o.items), history: JSON.parse(o.history) });
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('');
 async function hash(v) { return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))); }
 // Workers production caps a Web Crypto PBKDF2 call at 100,000 iterations.
@@ -170,7 +171,7 @@ export default {
       }
       if (p.startsWith('/api/toko')) return await toko(req, env, p, m, { J, currentUser, limited, gemini });
       if (p === '/api/health') return m === 'GET' ? health(env) : METHOD_NOT_ALLOWED();
-      if (p === '/api/shop') return J({ ...(await shopData(env)), vapid: validVapid(env.VAPID_PUBLIC) });
+      if (p === '/api/shop') { const data=await shopData(env);return J({ ...data,vapid:validVapid(env.VAPID_PUBLIC),v09:await shopV09(env,data.services) }); }
 
       if (p === '/api/auth/login' && m === 'POST') {
         if (await limited(env, req, 'login', 10, 600000)) return TOO_MANY();
@@ -198,7 +199,9 @@ export default {
       if (p === '/api/order' && m === 'POST') {
         if (await limited(env, req, 'order', 10, 600000)) return TOO_MANY();
         const b = await req.json();
-        if (!b.name || !b.phone || !b.address || !b.items?.length) return J({ error: 'Data belum lengkap' }, 400);
+        if (b && typeof b==='object' && ('request_id' in b || 'pickup' in b || 'delivery' in b)) return await laundryOrder(req,env,b,ctx,(code,name,total)=>push(env,'🧺 Pesanan baru '+code,name+' • '+rp(total)));
+        if (await requiresV09Order(env)) return J({error:'Muat ulang halaman untuk memilih penjemputan dan pengantaran.'},409);
+        if (!b?.name || !b.phone || !b.address || !b.items?.length) return J({ error: 'Data belum lengkap' }, 400);
         const sv = (await env.DB.prepare('select * from services where active=1').all()).results, items = [];
         for (const i of b.items) { const s = sv.find(x => x.id === i.id); if (s && i.qty > 0) items.push({ name: s.name, price: s.price, unit: s.unit, qty: Math.min(+i.qty, 1000) }); }
         if (!items.length) return J({ error: 'Layanan tidak valid' }, 400);
@@ -212,9 +215,9 @@ export default {
 
       let r = p.match(/^\/api\/order\/(\w+)$/);
       if (r) {
-        const o = await env.DB.prepare('select * from orders where code=?').bind(r[1].toUpperCase()).first();
+        const o = await env.DB.prepare('select orders.*'+workflowSelect(env)+' from orders where code=?').bind(r[1].toUpperCase()).first();
         if (!o) return J({ error: 'Kode tidak ditemukan' }, 404);
-        return J({ ...shape(o), phone: undefined, address: undefined });
+        return J({ ...shape(o), ...shapeWorkflow({workflow_json:o.workflow_json},true), phone: undefined, address: undefined });
       }
 
       if (p === '/api/chat' && m === 'POST') {
@@ -236,6 +239,7 @@ Urutan proses: ${STATUS.join(' → ')}.${ctxo}`;
         const user = await currentUser(req, env);
         if (!user) return J({ error: 'unauthorized' }, 401);
         const D = env.DB;
+        if(p.startsWith('/api/admin/v09/')) return await laundryAdmin(req,env,user,p);
         if (p === '/api/admin/users' && m === 'GET') {
           if (user.role !== 'owner') return J({error:'forbidden'},403);
           return J((await D.prepare('select id,username,role,name,active,created from users order by created desc').all()).results);
@@ -249,7 +253,7 @@ Urutan proses: ${STATUS.join(' → ')}.${ctxo}`;
         let ur=p.match(/^\/api\/admin\/users\/(\d+)\/toggle$/);
         if(ur && m==='POST') { if(user.role!=='owner') return J({error:'forbidden'},403); await D.prepare("update users set active=1-active where id=? and role<>'owner'").bind(ur[1]).run(); await D.prepare('delete from sessions where user_id=?').bind(ur[1]).run(); return J({ok:true}); }
         if (['admin','owner'].includes(user.role) === false && !['/api/admin/orders','/api/admin/order','/api/admin/push'].some(x=>p.startsWith(x))) return J({error:'forbidden'},403);
-        if (p === '/api/admin/orders') return J((await D.prepare('select * from orders order by created desc limit 100').all()).results.map(shape));
+        if (p === '/api/admin/orders') return J((await D.prepare('select orders.*'+workflowSelect(env)+' from orders order by created desc limit 100').all()).results.map(shape));
         if (p === '/api/admin/services') return J((await D.prepare('select * from services order by name').all()).results);
         if (p === '/api/admin/push' && m === 'POST') { await D.prepare('insert or ignore into push_subs(sub) values(?)').bind(JSON.stringify(await req.json())).run(); return J({ ok: 1 }); }
         if (p === '/api/admin/ai-test' && m === 'POST') {
@@ -270,7 +274,7 @@ Urutan proses: ${STATUS.join(' → ')}.${ctxo}`;
         }
         const ex = p.match(/^\/api\/admin\/expenses\/(\d+)\/delete$/);
         if (ex && m === 'POST') { if (user.role === 'cashier') return J({ error: 'forbidden' }, 403); await D.prepare('delete from expenses where id=?').bind(+ex[1]).run(); return J({ ok: true }); }
-        if (p === '/api/admin/report') { if(user.role==='cashier') return J({error:'forbidden'},403); return J((await D.prepare("select strftime('%Y-%m-%d',created/1000,'unixepoch','+7 hours') d,count(*) n,sum(case when status='Selesai' then total else 0 end) done,sum(total) t from orders group by d order by d desc limit 30").all()).results); }
+        if (p === '/api/admin/report') { if(user.role==='cashier') return J({error:'forbidden'},403); return J((await D.prepare("select strftime('%Y-%m-%d',created/1000,'unixepoch','+7 hours') d,count(*) n,sum(case when status='Selesai' then total else 0 end) done,sum(total) t from orders where status<>'Dibatalkan' group by d order by d desc limit 30").all()).results); }
         if (p === '/api/admin/shop' && m === 'POST') { if(user.role!=='owner') return J({error:'forbidden'},403);
           const b = await req.json();
           for (const k of ['name', 'tagline', 'color', 'logo', 'phone', 'info', 'ongkir', 'free_min']) if (k in b) await D.prepare('insert or replace into settings values(?,?)').bind(k, String(b[k]).slice(0, 200000)).run();
@@ -283,6 +287,7 @@ Urutan proses: ${STATUS.join(' → ')}.${ctxo}`;
         if (r) {
           if (m !== 'POST') return METHOD_NOT_ALLOWED();
           const o = await D.prepare('select * from orders where code=?').bind(r[1]).first(); if (!o) return J({ error: 'x' }, 404);
+          if (['delete','status'].includes(r[2])) { if(r[2]==='delete'&&user.role!=='owner')return J({error:'forbidden'},403);const managed=await managedLaundry(req,env,user,r[1],r[2]);if(managed)return managed; }
           if (r[2] === 'delete') { if(user.role!=='owner') return J({error:'forbidden'},403); await D.prepare('delete from orders where code=?').bind(r[1]).run(); return J({ ok: 1 }); }
           if (r[2] === 'status') {
             const { status } = await req.json(); if (!STATUS.includes(status)) return J({ error: 'x' }, 400);

@@ -4,7 +4,8 @@ export const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.
 export const add=(p,...children)=>{for(const c of children)if(c)p.append(c);return p;};
 export function orderCard(o,showFees=false){
  const box=node('article','item order-card'),head=add(node('div','row between'),node('h3','',o.store_name),node('span','badge '+(o.status==='completed'?'active':''),orderStatus[o.status]));
- add(box,head,node('p','',o.id.slice(0,8)+' · '+new Date(o.created_at).toLocaleString('id-ID')),node('p','',o.fulfillment==='pickup'?'Ambil sendiri':'Pengantaran manual'),node('p','',o.buyer_name+' · '+o.buyer_phone),o.address?node('p','',o.address):null);
+ add(box,head,node('p','',o.id.slice(0,8)+' · '+new Date(o.created_at).toLocaleString('id-ID')),node('p','',o.fulfillment==='pickup'?'Ambil sendiri':o.dispatch?'Pengantaran kurir':'Pengantaran manual'),node('p','',o.buyer_name+' · '+o.buyer_phone),o.address?node('p','',o.address):null);
+ if(o.dispatch)box.append(node('p','status-line','Kurir: '+({waiting:'Menunggu barang siap',open:'Mencari kurir',assigned:'Kurir mengambil tugas',collected:'Dalam pengantaran',problem:'Ada kendala',delivered:'Barang diterima',cancelled:'Dibatalkan'}[o.dispatch.state]||o.dispatch.state)));
  for(const i of o.items)box.append(add(node('div','row between'),node('span','',i.name+' × '+i.quantity),node('strong','',money(i.price*i.quantity))));
  const bill=node('div','summary');for(const [k,l] of [['subtotal','Barang'],['shipping_fee','Ongkir'],['total','Total COD'],...(showFees?[['commission','Komisi'],['seller_net','Bagian toko']]:[])])bill.append(add(node('div'),node('span','',l),node('strong','',money(o[k]))));add(box,bill,node('p','status-line',o.payment_status==='paid'?'COD dicatat sudah diterima':'COD belum dibayar'));return box;
 }
@@ -32,10 +33,10 @@ export async function commerceSeller(main,section,ctx){
    add(main,panel('Katalog produk',btn('Tambah produk',()=>edit()),items.length?list:node('p','empty','Belum ada produk.'),page(items,48)));return;
  }
  if(section==='orders'){
-   top(main,'Pesanan toko','COD. Atur penyiapan dan pengantaran secara manual.');
+   top(main,'Pesanan toko','COD. Siapkan barang; pesanan baru dengan pengantaran akan tersedia untuk kurir setelah siap.');
    const {items}=await api('/v08/seller/orders?offset='+offset);const list=node('div','list');
    const actions={placed:[['accepted','Terima pesanan'],['cancelled','Batalkan']],accepted:[['ready','Barang siap'],['cancelled','Batalkan']],ready:[['completed','Terima COD & selesaikan'],['cancelled','Batalkan']]};
-   for(const o of items){const card=orderCard(o,true),row=node('div','row');for(const [s,label] of actions[o.status]||[])row.append(btn(label,async()=>{if(s==='completed'&&!confirm('Pastikan barang sudah diterima dan uang COD benar-benar diterima. Catat pembayaran?'))return;if(s==='cancelled'&&!confirm('Batalkan dan kembalikan stok?'))return;await api('/v08/seller/orders/'+o.id+'/status','POST',{status:s,revision:o.revision,...(s==='completed'?{cash_received:true}:{})});toast('Status pesanan diperbarui.');await render();},s==='cancelled'?'danger':''));add(card,row);list.append(card);}
+   for(const o of items){const card=orderCard(o,true),row=node('div','row');for(const [s,label] of actions[o.status]||[]){if(o.dispatch&&s==='completed'&&o.dispatch.state!=='delivered')continue;if(o.dispatch&&s==='cancelled'&&['collected','problem','delivered'].includes(o.dispatch.state))continue;row.append(btn(label,async()=>{if(s==='completed'&&!confirm('Pastikan barang sudah diterima dan uang COD benar-benar diterima. Catat pembayaran?'))return;if(s==='cancelled'&&!confirm('Batalkan dan kembalikan stok?'))return;await api('/v08/seller/orders/'+o.id+'/status','POST',{status:s,revision:o.revision,...(s==='completed'?{cash_received:true}:{})});toast('Status pesanan diperbarui.');await render();},s==='cancelled'?'danger':''));}add(card,row);list.append(card);}
    main.append(panel('Pesanan terbaru',btn('Muat ulang',render,'secondary'),items.length?list:node('div','empty','Belum ada pesanan.'),page(items,25)));return;
  }
  if(section==='commerce-report'){

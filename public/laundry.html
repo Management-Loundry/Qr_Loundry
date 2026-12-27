@@ -17,7 +17,7 @@ button{background:var(--c);color:#fff;border:0;border-radius:10px;padding:12px;f
 <main>
 <div class="card" id="trk" hidden></div>
 <div class="card"><b>Pilih layanan</b><div id="menu">Memuat...</div></div>
-<div class="card"><b>Data penjemputan</b><input id="n" placeholder="Nama"><input id="p" type="tel" placeholder="No. WhatsApp"><textarea id="a" rows="2" placeholder="Alamat lengkap"></textarea><textarea id="o" rows="2" placeholder="Catatan (opsional)"></textarea>
+<div class="card"><b>Data pesanan</b><div id="transport" hidden><p id="outlet"></p><label><input type="checkbox" id="pickup" checked style="width:auto"> Jemput di alamat saya</label><br><label><input type="checkbox" id="delivery" checked style="width:auto"> Antar kembali ke alamat saya</label></div><input id="n" placeholder="Nama"><input id="p" type="tel" placeholder="No. WhatsApp"><textarea id="a" rows="2" placeholder="Alamat lengkap"></textarea><textarea id="o" rows="2" placeholder="Catatan (opsional)"></textarea>
 <b id="tot">Total: Rp0</b><br><br><button id="go">Pesan Jemput Laundry</button></div>
 <div class="card"><b>Lacak pesanan</b><input id="kd" placeholder="Kode pesanan"><button class="sm" onclick="track($('#kd').value.trim().toUpperCase())">Lacak</button><div id="mine"></div></div>
 </main>
@@ -25,22 +25,28 @@ button{background:var(--c);color:#fff;border:0;border-radius:10px;padding:12px;f
 <div id="chat"><div id="msgs"><div class="m a">Halo! Tanya soal harga, jam buka, atau status cucian Anda 😊</div></div><div class="in"><input id="cm" placeholder="Ketik pertanyaan..."><button id="cs">Kirim</button></div></div>
 <script>
 const $=s=>document.querySelector(s),rp=n=>'Rp'+Number(n).toLocaleString('id-ID'),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const STATUS=['Baru','Dijemput','Dicuci','Disetrika','Diantar','Selesai'];let cart={},menu=[],cur='',timer,shop={};
+const STATUS=['Baru','Dijemput','Dicuci','Disetrika','Diantar','Selesai'];let cart={},menu=[],cur='',timer,shop={},v09=null,pending=null,total=0;
 const api=(u,b)=>fetch(u,b&&{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
 api('/api/shop').then(d=>{const s=d.shop;if(s.name){document.title=s.name;$('#nm').textContent=s.name}$('#tg').textContent=s.tagline||'';s.logo?$('#lg').src=s.logo:$('#lg').hidden=true;
- if(s.color)document.documentElement.style.setProperty('--c',s.color);shop=s;menu=d.services;draw()});
-function draw(){$('#menu').innerHTML=menu.map(m=>`<div class="row"><div>${esc(m.name)}<br><small>${rp(m.price)}/${esc(m.unit)}</small></div><div class="q"><button onclick="ch(${m.id},-1)">-</button><span>${cart[m.id]||0}</span><button onclick="ch(${m.id},1)">+</button></div></div>`).join('')||'Belum ada menu.';
- const sb=menu.reduce((t,m)=>t+(cart[m.id]||0)*m.price,0),fee=!sb?0:(+shop.free_min>0&&sb>=+shop.free_min)?0:(+shop.ongkir||0);
- $('#tot').innerHTML='Subtotal '+rp(sb)+'<br>Ongkir jemput-antar '+(fee?rp(fee):'Gratis')+(+shop.free_min>0&&fee?' <small>(gratis min. '+rp(shop.free_min)+')</small>':'')+'<br>Total (estimasi): '+rp(sb+fee)}
+ if(s.color)document.documentElement.style.setProperty('--c',s.color);shop=s;v09=d.v09?.ready?d.v09:null;menu=d.services.map(m=>({...m,plan:v09?.plans.find(p=>p.id===m.id)}));if(v09){$('#transport').hidden=false;$('#outlet').textContent=v09.config.outlet_name+' — '+v09.config.address;$('#go').textContent='Pesan Laundry';}draw()});
+function draw(){$('#menu').innerHTML=menu.map(m=>`<div class="row"><div>${esc(m.name)}<br><small>${rp(m.price)}/${esc(m.unit)}${v09?'<br>'+esc(m.plan?.steps?.join(' → ')||'Tahapan belum diatur') : ''}</small></div><div class="q"><button onclick="ch(${m.id},-1)">-</button><span>${cart[m.id]||0}</span><button onclick="ch(${m.id},1)">+</button></div></div>`).join('')||'Belum ada menu.';
+ const sb=Math.round(menu.reduce((t,m)=>t+(cart[m.id]||0)*m.price,0)),fee=!Object.values(cart).some(Boolean)?0:(+shop.free_min>0&&sb>=+shop.free_min)?0:v09?(($('#pickup').checked?v09.config.pickup_fee:0)+($('#delivery').checked?v09.config.delivery_fee:0)):(+shop.ongkir||0);total=sb+fee;
+ $('#tot').innerHTML='Subtotal '+rp(sb)+'<br>Ongkir '+(fee?rp(fee):'Gratis')+(+shop.free_min>0&&fee?' <small>(gratis min. '+rp(shop.free_min)+')</small>':'')+'<br>Total (estimasi): '+rp(sb+fee)}
 const ch=(id,d)=>{cart[id]=Math.max(0,(cart[id]||0)+d);draw()};
-$('#go').onclick=async()=>{const items=Object.entries(cart).filter(e=>e[1]).map(e=>({id:+e[0],qty:e[1]}));
- if(!items.length||!$('#n').value||!$('#p').value||!$('#a').value)return alert('Lengkapi layanan, nama, WhatsApp, dan alamat.');
- const r=await api('/api/order',{name:$('#n').value,phone:$('#p').value,address:$('#a').value,note:$('#o').value,items});if(r.error)return alert(r.error);
- const l=JSON.parse(localStorage.codes||'[]');l.unshift(r.code);localStorage.codes=JSON.stringify(l.slice(0,10));cart={};draw();myList();track(r.code);alert('Pesanan terkirim! Kode Anda: '+r.code)};
+$('#pickup').onchange=$('#delivery').onchange=draw;
+$('#go').onclick=async()=>{const button=$('#go'),items=Object.entries(cart).filter(e=>e[1]).map(e=>({id:+e[0],qty:e[1]}));
+ const pickup=$('#pickup').checked,delivery=$('#delivery').checked;
+ if(!pending&&(!items.length||!$('#n').value.trim()||!$('#p').value.trim()||((!v09||pickup||delivery)&&!$('#a').value.trim())))return alert('Lengkapi layanan, nama, WhatsApp, dan alamat jika memakai kurir.');
+ if(!pending&&v09&&items.some(i=>!menu.find(m=>m.id===i.id)?.plan?.plan))return alert('Ada layanan yang tahapannya belum diatur.');
+ let body={name:$('#n').value,phone:$('#p').value,address:$('#a').value,note:$('#o').value,items};
+ if(v09&&!pending){body={...body,pickup,delivery,request_id:crypto.randomUUID(),config_revision:v09.config.revision,quote_total:total};pending=body;}else if(pending){if(!confirm('Coba kirim kembali pesanan yang sama untuk memastikan tidak terduplikasi?'))return;body=pending;}
+ button.disabled=true;try{const response=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),r=await response.json();if(r.error){if(response.status<500)pending=null;return alert(r.error);}
+ pending=null;const l=JSON.parse(localStorage.codes||'[]');if(!l.includes(r.code))l.unshift(r.code);localStorage.codes=JSON.stringify(l.slice(0,10));cart={};draw();myList();track(r.code);alert('Pesanan terkirim! Kode Anda: '+r.code);
+ }catch{alert(pending?'Koneksi terputus. Tekan tombol pesan kembali untuk mengulangi pesanan yang sama.':'Koneksi terputus. Periksa riwayat sebelum mengulangi pesanan.');}finally{button.disabled=false;}};
 const myList=()=>$('#mine').innerHTML=JSON.parse(localStorage.codes||'[]').map(c=>`<button class="sm" onclick="track('${c}')">${c}</button>`).join('');
 async function track(code){if(!code)return;cur=code;clearInterval(timer);const go=async()=>{const d=await api('/api/order/'+code),t=$('#trk');t.hidden=false;if(d.error){t.textContent=d.error;return}
- const i=STATUS.indexOf(d.status),h={};d.history.forEach(x=>h[x.s]=x.t);
- t.innerHTML=`<b>Pesanan ${code}</b> — ${rp(d.total)}<br><small>${d.items.map(x=>x.qty+' '+x.unit+' '+esc(x.name)).join(', ')}</small><br><br>`+STATUS.map((x,k)=>`<div class="step ${k<=i?'done':''}">${x}${h[x]?' <small>('+new Date(h[x]).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'})+')</small>':''}</div>`).join('')};
+ const steps=d.workflow?.steps||STATUS,i=d.workflow?.cancelled?d.workflow.step_index:steps.indexOf(d.status),h={};d.history.forEach(x=>h[x.s]=x.t);
+ t.innerHTML=`<b>Pesanan  ${esc(code)}</b> — ${rp(d.total)}<br><small>${d.items.map(x=>x.qty+' '+esc(x.unit)+' '+esc(x.name)).join(', ')}</small><br><br>`+(d.workflow?.cancelled?'<p>Pesanan dibatalkan.</p>':'')+steps.map((x,k)=>`<div class="step ${k<=i?'done':''}">${x}${h[x]?' <small>('+new Date(h[x]).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'})+')</small>':''}</div>`).join('')};
  await go();timer=setInterval(go,10000);$('#trk').scrollIntoView({behavior:'smooth'})}
 const tg=()=>{const c=$('#chat');c.style.display=c.style.display==='flex'?'none':'flex'};
 async function send(){const t=$('#cm').value.trim();if(!t)return;$('#cm').value='';add(t,'u');const w=add('...','a');w.textContent=(await api('/api/chat',{message:t,code:cur})).reply}

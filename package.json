@@ -4,13 +4,14 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "check": "node --check src/worker.js && node --check src/marketplace.js && node --check public/marketplace-ui.js && node --check src/market-commerce.js && node --check public/commerce-ui.js && node --check public/customer-ui.js",
+    "check": "node --check src/worker.js && node --check src/marketplace.js && node --check public/marketplace-ui.js && node --check src/market-commerce.js && node --check public/commerce-ui.js && node --check public/customer-ui.js && node --check src/dispatch.js && node --check public/dispatch-ui.js && node --check public/laundry-v09-owner.js",
     "migrate": "wrangler d1 migrations apply DB --remote",
     "deploy": "wrangler deploy",
     "setup": "node scripts/setup.mjs",
     "test:v02": "node --test tests/v02-security.test.mjs",
     "test:v07": "node --test tests/v07-marketplace.test.mjs",
-    "test:v08": "node --test tests/v08-commerce.test.mjs"
+    "test:v08": "node --test tests/v08-commerce.test.mjs",
+    "test:v09": "node --test tests/v09-dispatch.test.mjs"
   },
   "engines": {
     "node": ">=22.19.0"

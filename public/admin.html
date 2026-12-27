@@ -139,7 +139,7 @@ pre.receipt{background:#0f172a;color:#f8fafc;padding:12px;border-radius:12px;fon
       <input id="su" value="kg" placeholder="Satuan (kg, pcs, bedcover)">
       <button class="btn" type="button" onclick="addSvc()">+ Simpan Layanan</button>
     </div>
-    <div id="svcList"></div>
+    <div id="v09Settings"></div><div id="svcList"></div>
   </section>
 
   <!-- PELANGGAN -->
@@ -264,6 +264,7 @@ pre.receipt{background:#0f172a;color:#f8fafc;padding:12px;border-radius:12px;fon
 
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/laundry-v09-owner.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const rp=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
@@ -303,7 +304,7 @@ function updateSummary(){
   const td=todayWIB();
   const todayOrders=ordersCache.filter(o=>{
     const d=new Date((o.created||Date.now())+7*36e5).toISOString().slice(0,10);
-    return d===td;
+    return d===td&&o.status!=='Dibatalkan';
   });
   const omzet=todayOrders.reduce((s,o)=>s+Number(o.total||0),0);
   const exps=getExpenses().filter(e=>e.d===td);
@@ -458,18 +459,19 @@ async function loadOrders(){
   if(!$('#secCustomer').hidden)renderCustomers();
 
   $('#ordersList').innerHTML=L.map(o=>{
-    const nx=STATUS[STATUS.indexOf(o.status)+1];
+    const steps=o.workflow?.steps||STATUS, nx=o.workflow?.cancelled?null:steps[steps.indexOf(o.status)+1];
+    const courierStage=o.workflow&&((o.workflow.pickup&&['Dijemput','Diterima'].includes(nx))||(o.workflow.delivery&&['Diantar','Selesai'].includes(nx)));
     const ph=(o.phone||'').replace(/\D/g,'').replace(/^0/,'62');
     return `<div class="card">
       <div class="row" style="margin:0"><b>#${esc(o.code)}</b><span class="tag">${esc(o.status)}</span></div>
       <p style="margin:8px 0"><b>${esc(o.name)}</b> · ${esc(o.phone)}<br><small>${esc(o.address)}</small>${o.note?'<br><i>'+esc(o.note)+'</i>':''}</p>
-      <div style="font-size:13px;color:#334155">${(o.items||[]).map(t=>t.qty+' '+t.unit+' '+esc(t.name)).join(', ')}</div>
+      <div style="font-size:13px;color:#334155">${(o.items||[]).map(t=>t.qty+' '+esc(t.unit)+' '+esc(t.name)+(t.steps?' ('+t.steps.map(esc).join(' → ')+')':'')).join(', ')}</div>
       <div style="margin-top:6px"><b>${rp(o.total)}</b>${o.fee?' <small>(ongkir '+rp(o.fee)+')</small>':''}</div>
       <div class="row">
-        ${nx?`<button class="btn sm grn" type="button" onclick="setStatus('${o.code}','${nx}')">→ ${nx}</button>`:'<span class="tag">✅ Selesai</span>'}
+        ${courierStage?'<span class="tag">Menunggu kurir: '+esc(nx)+'</span>':nx?`<button class="btn sm grn" type="button" onclick="setStatus('${o.code}','${nx}',${o.workflow?.revision||0})">→ ${nx}</button>`:'<span class="tag">'+(o.workflow?.cancelled?'Dibatalkan':'Selesai')+'</span>'}
         <button class="btn sm blu" type="button" onclick="quickPrintOrder('${o.code}')">🖨️ Print</button>
         <button class="btn sm pur" type="button" onclick="sendWaAi('${o.code}','${ph}')">✨ WA</button>
-        <button class="btn sm red" type="button" onclick="delOrder('${o.code}')">Hapus</button>
+        ${o.workflow?(o.status==='Baru'&&me?.role==='owner'?`<button class="btn sm red" type="button" onclick="if(confirm('Batalkan pesanan?'))setStatus('${o.code}','Dibatalkan',${o.workflow.revision})">Batalkan</button>`:''):`<button class="btn sm red" type="button" onclick="delOrder('${o.code}')">Hapus</button>`}
       </div>
     </div>`;
   }).join('')||'<div class="card">Belum ada pesanan masuk.</div>';
@@ -478,6 +480,7 @@ async function loadOrders(){
 function renderCustomers(){
   const map=new Map();
   for(const o of ordersCache){
+    if(o.status==='Dibatalkan')continue;
     const key=(o.phone||o.name||'').trim();
     if(!key)continue;
     const prev=map.get(key)||{name:o.name,phone:o.phone,address:o.address,count:0,spent:0};
@@ -524,7 +527,7 @@ function renderExpenses(){
   </div>`).join('')||'<div class="card">Belum ada catatan pengeluaran.</div>';
 }
 
-const setStatus=(c,s)=>api('/order/'+c+'/status','POST',{status:s}).then(loadOrders);
+const setStatus=async(c,s,revision)=>{const r=await api('/order/'+c+'/status','POST',{status:s,...(revision?{revision}:{})});if(r.error)alert(r.error);await loadOrders();};
 const delOrder=c=>confirm('Hapus pesanan '+c+'?')&&api('/order/'+c+'/delete','POST').then(loadOrders);
 async function sendWaAi(c,ph){
   const w=window.open('','_blank');
@@ -533,6 +536,7 @@ async function sendWaAi(c,ph){
 }
 
 async function loadSvc(){
+  if(me?.role==='owner')window.renderLaundryV09Settings?.($('#v09Settings'),api);
   const L=await api('/services');
   if(!Array.isArray(L))return;
   $('#svcList').innerHTML=L.map(d=>`<div class="card row" style="margin-top:0">

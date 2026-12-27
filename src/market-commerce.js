@@ -1,3 +1,4 @@
+import { marketplaceJob, orderDispatchSelect, dispatchOrderError } from './dispatch.js';
 // V08. All prices and permissions originate on the server. Reservation, order
 // creation and restocking use D1 atomic batches and database guards.
 const schemaTables=['market_customers','market_customer_sessions','market_products','market_product_images','market_orders','market_order_items','market_order_events'];
@@ -55,13 +56,13 @@ export async function commerce(req,env,h) {
    if(!image)fail(404,'Foto tidak ditemukan.');
    return new Response(Uint8Array.from(atob(image.data),c=>c.charCodeAt(0)),{headers:{'content-type':image.mime,'cache-control':'no-store','x-content-type-options':'nosniff'}});
  }
- const orderDetail=async (o,customerView=false)=>{const detail={...o,items:await rows(db,'SELECT product_id,name,price,quantity FROM market_order_items WHERE order_id=? ORDER BY product_id',o.id)};if(customerView)for(const k of ['commission','courier_fee','seller_net','platform_net','fee_scope','fee_revision','commission_bps'])delete detail[k];return detail;};
+ const orderDetail=async (o,customerView=false)=>{const {dispatch_json,...fields}=o;const detail={...fields,...(dispatch_json?{dispatch:JSON.parse(dispatch_json)}:{}),items:await rows(db,'SELECT product_id,name,price,quantity FROM market_order_items WHERE order_id=? ORDER BY product_id',o.id)};if(customerView)for(const k of ['commission','courier_fee','seller_net','platform_net','fee_scope','fee_revision','commission_bps'])delete detail[k];return detail;};
  const listOrders=async(who,id)=>{
    const offset=integer(Number(url.searchParams.get('offset')||'0'),'Offset',0,100000);
-   const list=await rows(db,'SELECT '+orderCols+' FROM market_orders WHERE '+who+'=? ORDER BY created_at DESC,id DESC LIMIT 25 OFFSET ?',id,offset);
+   const list=await rows(db,'SELECT '+orderCols+orderDispatchSelect(env)+' FROM market_orders WHERE '+who+'=? ORDER BY created_at DESC,id DESC LIMIT 25 OFFSET ?',id,offset);
    return json({items:await Promise.all(list.map(o=>orderDetail(o,who==='customer_id'))),offset});
  };
- const getOrder=(id,who,owner)=>select(db,'SELECT '+orderCols+' FROM market_orders WHERE id=? AND '+who+'=?',id,owner);
+ const getOrder=(id,who,owner)=>select(db,'SELECT '+orderCols+orderDispatchSelect(env)+' FROM market_orders WHERE id=? AND '+who+'=?',id,owner);
  const updateStatus=async(o,actor,next,revision)=>{
    if(o.revision!==revision)fail(409,'Pesanan berubah. Muat ulang.');
    if(actor.role==='customer'?(o.status!=='placed'||next!=='cancelled'):!statusMap[o.status]?.includes(next))fail(409,'Perubahan status tidak diizinkan.');
@@ -69,7 +70,7 @@ export async function commerce(req,env,h) {
    // Use UPDATE RETURNING rather than D1 meta.changes, which may include
    // trigger side effects. The database writes the event and restocks atomically.
    const sql='UPDATE market_orders SET status=?,payment_status=?,revision=revision+1,updated_at=?,mutation_id=?,actor_role=?,actor_id=? WHERE id=? AND revision=? AND status=?'+(actor.role==='seller'?" AND EXISTS(SELECT 1 FROM market_stores s JOIN market_accounts a ON a.id=s.owner_account_id WHERE s.id=market_orders.store_id AND a.id=? AND a.role='seller' AND a.status='active' AND a.revision=?)":'')+' RETURNING id';
-   let result;try{result=await stmt(db,sql,next,next==='completed'?'paid':'unpaid',now,mutation,actor.role,actor.id,o.id,revision,o.status,...(actor.role==='seller'?[actor.id,actor.revision]:[])).first();}catch(e){if(String(e).includes('market_status_changed'))fail(409,'Pesanan berubah.');throw e;}
+   let result;try{result=await stmt(db,sql,next,next==='completed'?'paid':'unpaid',now,mutation,actor.role,actor.id,o.id,revision,o.status,...(actor.role==='seller'?[actor.id,actor.revision]:[])).first();}catch(e){if(String(e).includes('market_status_changed'))fail(409,'Pesanan berubah.');const issue=dispatchOrderError(e);if(issue)fail(409,issue);throw e;}
    if(!result)fail(409,'Pesanan berubah. Muat ulang.');return json({ok:true});
  };
  const cartInput=b=>{
@@ -111,8 +112,8 @@ export async function commerce(req,env,h) {
      const id=crypto.randomUUID();
      const header={id,customer_id:c.id,store_id:cart.store_id,store_name:q.store_name,idem_key:b.idem_key,request_hash:requestHash,buyer_name:c.name,buyer_phone:c.phone,address:cart.fulfillment==='pickup'?q.pickup_address:address,fulfillment:cart.fulfillment,status:'placed',payment_status:'unpaid',subtotal:q.subtotal,commission:q.commission,shipping_fee:q.shipping_fee,courier_fee:q.courier_fee,total:q.total,seller_net:q.seller_net,platform_net:q.platform_net,fee_scope:q.fee_scope,fee_revision:q.fee_revision,commission_bps:q.commission_bps,revision:1,created_at:now,updated_at:now,mutation_id:crypto.randomUUID(),actor_role:'customer',actor_id:c.id};
      const keys=Object.keys(header);
-     try{await db.batch([stmt(db,'INSERT INTO market_orders('+keys.join(',')+') VALUES('+keys.map(()=>'?').join(',')+')',...Object.values(header)),...q.items.map(i=>stmt(db,'INSERT INTO market_order_items VALUES(?,?,?,?,?,?)',id,i.product_id,i.name,i.price,i.quantity,i.revision)),stmt(db,'INSERT INTO market_order_events VALUES(?,?,?,?,?,?)',crypto.randomUUID(),id,'placed','customer',c.id,now)]);}
-     catch(e){const old=await previous();if(old)return replay(old);if(/market_(stock|fee)_changed/.test(String(e)))fail(409,'Harga, stok, atau tarif berubah. Periksa biaya lagi.');throw e;}
+     try{await db.batch([stmt(db,'INSERT INTO market_orders('+keys.join(',')+') VALUES('+keys.map(()=>'?').join(',')+')',...Object.values(header)),...q.items.map(i=>stmt(db,'INSERT INTO market_order_items VALUES(?,?,?,?,?,?)',id,i.product_id,i.name,i.price,i.quantity,i.revision)),stmt(db,'INSERT INTO market_order_events VALUES(?,?,?,?,?,?)',crypto.randomUUID(),id,'placed','customer',c.id,now),...await marketplaceJob(env,header,q,now)]);}
+     catch(e){const old=await previous();if(old)return replay(old);if(/market_(stock|fee)_changed/.test(String(e)))fail(409,'Harga, stok, atau tarif berubah. Periksa biaya lagi.');const issue=dispatchOrderError(e);if(issue)fail(409,issue);throw e;}
      return json({ok:true,order:await orderDetail(await getOrder(id,'customer_id',c.id),true)},201);
    }
    m=/^\/customer\/orders\/([0-9a-f-]{36})\/cancel$/.exec(path);

@@ -28,7 +28,7 @@ const v=(env,path,opts,want)=>mp(env,'/v08'+path,opts,want);
 const product=(name,price,stock)=>({name,category:'Kebutuhan',description:'Barang fiktif',price,stock,active:true});
 const customer=(username)=>({username,password:'CustomerTest!2026',name:'Pembeli '+username,phone:'081234567890'});
 test('V08 commerce: tenancy, snapshots, COD, concurrency guards, idempotency and restock',async t=>{
- const db=new D1(),env=envFor(db);apply(db,migrationFiles.filter(f=>!f.startsWith('0007')));
+ const db=new D1(),env=envFor(db);apply(db,migrationFiles.filter(f=>f.slice(0,4)<'0007'));
  db.sqlite.exec("insert into orders(code,name,phone,address,items,history,total,status,created) values('OLD','Fiktif','000','Uji','[]','[]',1000,'Baru',1)");
  const root=(await login(env,'superadmin','superadmin',env.MARKET_ADMIN_PASSWORD)).token;
  let s1,s2,c1,c2,store1,store2,p1,p2,p3,o1,o2,quote1,feeQuoteInput;
