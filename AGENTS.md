@@ -145,3 +145,8 @@ Sebelum mulai, baca catatan terakhir dan pilih target terkecil yang menyelesaika
 - Production Settings menunjukkan D1 binding `DB` ke `qr-loundry` (ID e3daafb9-4539-466a-b219-c5c11d53be2a), dan `BYPASS_LOGIN=false`. Token build `qr-loundry-build` sukses dipakai. Build watch paths mengecualikan AGENTS.md agar catatan tidak memicu rilis ulang.
 - Endpoint produksi `https://qr-loundry.donyfar90.workers.dev/api/health` merespons `ok:false, database:true, schema:true, ownerConfigured:false`. Database dan schema online lulus, kesiapan keseluruhan menunggu secret owner. Tidak ada data pelanggan diuji atau dimasukkan. Histori migrasi Wrangler cloud belum dicatat.
 - Berikutnya: masukkan `ADMIN_PASSWORD` sebagai Secret melalui dashboard oleh pemilik, verifikasi health semua true, uji login dan endpoint tanpa sesi, lalu mulai V03. Jangan mengirim password dalam chat/GitHub. Tidak mengubah proyek lainnya.
+
+### 27 Desember 2026 — V02 password owner terkonfigurasi dan health produksi lulus
+- Pemilik menyimpan ADMIN_PASSWORD secara langsung pada Cloudflare sebagai runtime Secret produksi. Health online memberikan `ok:true, database:true, schema:true, ownerConfigured:true`.
+- API `/api/auth/me` dan `/api/admin/services` dari browser tanpa login memberikan `{"error":"unauthorized"}`. Halaman pelanggan `/laundry.html` terbuka (layanan belum diisi); form login `/admin.html` terbuka. Belum menguji login dengan password pemilik maupun transaksi produksi; tidak memasukkan data fiktif ke D1 produksi.
+- Berikutnya uji login owner secara aman, tambah layanan/tarif yang sesuai kebutuhan pemilik dan uji alur V03. Pastikan pengaturan outlet/tarif, QR tujuan, status dan sinkronisasi tanpa merusak modul toko. Histori migrasi Wrangler cloud belum direkam.
