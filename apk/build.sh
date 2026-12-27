@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # Membuat 2 APK (customer & owner) yang membungkus website Cloudflare Anda.
-set -e
-[ -n "$APP_URL" ] || { echo "Variable APP_URL belum diisi (Settings > Secrets and variables > Actions > Variables)"; exit 1; }
+set -euo pipefail
+[ -n "${APP_URL:-}" ] || { echo "Variable APP_URL belum diisi (Settings > Secrets and variables > Actions > Variables)"; exit 1; }
 APP_URL="${APP_URL%/}"
-ROOT="$PWD"; mkdir -p "$ROOT/out"
+: "${APK_VERSION_CODE:?APK_VERSION_CODE wajib diisi}"
+: "${APK_VERSION_NAME:?APK_VERSION_NAME wajib diisi}"
+[[ "$APK_VERSION_CODE" =~ ^[1-9][0-9]*$ ]] && (( APK_VERSION_CODE <= 2100000000 )) || { echo "APK_VERSION_CODE tidak valid"; exit 1; }
+[[ "$APK_VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "APK_VERSION_NAME tidak valid"; exit 1; }
+ROOT="$PWD"
+mkdir -p "$ROOT/.build/unsigned"
 
 build() { # id, nama aplikasi, url, nama file
   rm -rf "$ROOT/.build/$1"; mkdir -p "$ROOT/.build/$1/www"; cd "$ROOT/.build/$1"
@@ -14,6 +19,18 @@ build() { # id, nama aplikasi, url, nama file
 {"appId":"com.laundry.$1","appName":"$2","webDir":"www","server":{"url":"$3","androidScheme":"https"},"plugins":{"LocalNotifications":{"smallIcon":"ic_launcher","iconColor":"#0d9488"}}}
 JSON
   npx cap add android >/dev/null
+  # Tetapkan versi yang naik pada setiap build. ID paket lama tetap dipertahankan.
+  python3 - "android/app/build.gradle" "$APK_VERSION_CODE" "$APK_VERSION_NAME" <<'PY'
+from pathlib import Path
+import re, sys
+p, code, name = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+text = p.read_text()
+text, n1 = re.subn(r'(?m)^([ \t]*versionCode[ \t]+)\d+[ \t]*$', lambda m: m[1]+code, text)
+text, n2 = re.subn(r'(?m)^([ \t]*versionName[ \t]+)["\x27][^"\x27\r\n]*["\x27][ \t]*$', lambda m: m[1]+'"'+name+'"', text)
+if (n1, n2) != (1, 1):
+    raise SystemExit('Tidak dapat menentukan versionCode/versionName APK')
+p.write_text(text)
+PY
   for d in android/app/src/main/res/mipmap-*; do
     if [ -d "$d" ]; then
       rm -f "$d/ic_launcher.xml" "$d/ic_launcher_round.xml"
@@ -324,11 +341,11 @@ public class MainActivity extends BridgeActivity {
 JAVA
 
   npx cap sync android >/dev/null
-  (cd android && ./gradlew assembleDebug -q)
-  cp android/app/build/outputs/apk/debug/app-debug.apk "$ROOT/out/$4.apk"
+  (cd android && ./gradlew assembleRelease -q)
+  cp android/app/build/outputs/apk/release/app-release-unsigned.apk "$ROOT/.build/unsigned/$4.apk"
   cd "$ROOT"
 }
 
 build customer "Laundry"       "$APP_URL/"            laundry-customer
 build owner    "Laundry Owner" "$APP_URL/admin.html"  laundry-owner
-ls -la "$ROOT/out"
+ls -la "$ROOT/.build/unsigned"
