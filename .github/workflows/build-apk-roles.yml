@@ -1,0 +1,87 @@
+name: Build APK Agen & Kurir (V10)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['apk-roles/**', '.github/workflows/build-apk-roles.yml']
+  push:
+    branches: [main]
+    paths: ['apk-roles/**', '.github/workflows/build-apk-roles.yml']
+concurrency:
+  group: build-apk-roles-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Tetapkan versi kedua APK
+        run: |
+          printf 'APK_ROLES_VERSION_CODE=%s\nAPK_ROLES_VERSION_NAME=10.0.%s\n' "$((10000 + GITHUB_RUN_NUMBER))" "$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+      - name: Siapkan Android SDK
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [[ ! -f "$sdk/platforms/android-35/android.jar" || ! -x "$sdk/build-tools/35.0.0/aapt2" ]]; then
+            sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          fi
+      - name: Build dan periksa dua paket berbeda
+        run: bash apk-roles/build.sh
+      - name: Tanda tangan permanen (hanya main)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          APK_SIGNING_KEYSTORE: ${{ secrets.APK_SIGNING_KEYSTORE }}
+          APK_SIGNING_PASSWORD: ${{ secrets.APK_SIGNING_PASSWORD }}
+        run: bash apk-roles/sign.sh
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: qr-laundry-roles-signed
+          path: |
+            out-roles/laundry-seller.apk
+            out-roles/laundry-courier.apk
+            out-roles/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: qr-laundry-roles-signed
+          path: out-roles
+      - name: Publikasikan dua APK tanpa mengganti rilis Owner/Customer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd out-roles
+          sha256sum -c SHA256SUMS.txt
+          code=$((10000 + GITHUB_RUN_NUMBER))
+          version="10.0.$GITHUB_RUN_NUMBER"
+          tag=apk-roles-latest
+          notes="$(printf 'QR Laundry V10 – APK Agen dan Kurir permanen v%s\n\nversionCode: %s\n\n- laundry-seller.apk: Agen Penjual (com.laundry.seller).\n- laundry-courier.apk: Kurir (com.laundry.courier).\n\nKedua APK terpisah dari Owner/Customer. Android 6 dan lebih baru, WebView online, memerlukan internet. Ditandatangani dengan sertifikat permanen QR Laundry.\nUnduh APK sesuai peran; gunakan akun marketplace yang sudah disetujui Super Admin.' "$version" "$code")"
+          if previous="$(gh release view "$tag" --json body --jq .body)"; then
+            previous_code="$(printf '%s\n' "$previous" | sed -n 's/^versionCode: \([0-9][0-9]*\)$/\1/p' | head -1)"
+            if [[ -n "$previous_code" ]] && (( previous_code >= code )); then
+              echo "Rilis sama atau lebih baru sudah tersedia; tidak menimpa."
+              exit 0
+            fi
+            gh release upload "$tag" laundry-seller.apk laundry-courier.apk SHA256SUMS.txt --clobber
+            gh release edit "$tag" --title "QR Laundry Agen & Kurir v$version" --notes "$notes" --latest=false
+          else
+            gh release create "$tag" laundry-seller.apk laundry-courier.apk SHA256SUMS.txt --title "QR Laundry Agen & Kurir v$version" --notes "$notes" --latest=false
+          fi
+          gh release view "$tag" --json tagName,url,assets --jq '{tag: .tagName,url:.url,assets:[.assets[]|{name,size,url}]}'

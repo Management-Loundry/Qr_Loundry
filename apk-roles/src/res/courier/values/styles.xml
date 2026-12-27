@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">QR Laundry Kurir</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#1C56A8</item>
+        <item name="android:statusBarColor">#1C56A8</item>
+        <item name="android:navigationBarColor">#1C56A8</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+    </style>
+</resources>
