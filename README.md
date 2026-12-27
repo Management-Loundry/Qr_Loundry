@@ -66,6 +66,8 @@ APK dibuat otomatis oleh GitHub Actions (`.github/workflows/build-apk.yml`), tid
 2. GitHub repo → Settings → Secrets and variables → Actions → tab **Variables** → New variable: `APP_URL` = alamat tersebut (tanpa `/` di akhir).
 3. Tab **Actions** → *Build APK* → Run workflow (±10 menit).
 4. Unduh `laundry-customer.apk` dan `laundry-owner.apk` dari halaman **Releases** (`apk-latest`). Install di HP (izinkan "install dari sumber tidak dikenal").
+
+**APK permanen:** paket `com.laundry.customer` dan `com.laundry.owner` dipertahankan. Build release menggunakan `APK_SIGNING_KEYSTORE` (base64 PKCS12) dan `APK_SIGNING_PASSWORD` sebagai GitHub Actions Secrets, alias `laundry-release`. `apk/signing-cert.sha256` memuat fingerprint sertifikat publik; build menolak kunci berbeda, memverifikasi tanda tangan, ID paket dan versi sebelum publikasi. `versionCode=1000+GITHUB_RUN_NUMBER` sehingga setiap build baru naik otomatis; rilis lama tidak boleh menimpa `apk-latest`. Jangan rerun workflow debug historis. Bila Android menolak upgrade dari APK debug lama, ekspor/cadangkan pengaturan lokal dan pastikan akses login sebelum menghapus APK lama satu kali. Setelah APK permanen terpasang, update dari rilis permanen berikutnya menggunakan sertifikat yang sama. Simpan cadangan keystore dan sandi secara aman; jangan pernah membuat kunci pengganti atau commit material rahasia ke repository publik.
 - APK owner membuka `/admin.html`; APK customer membuka halaman pemesanan. Isinya selalu terbaru karena memuat website langsung.
 - Notifikasi saat app tertutup: Web Push tidak jalan di APK pembungkus. Untuk notifikasi background, owner install via Chrome → menu ⋮ → *Install app* (PWA). APK tetap berbunyi & notifikasi saat dibuka.
 

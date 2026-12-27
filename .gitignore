@@ -3,3 +3,7 @@ node_modules
 .wrangler
 .build
 out
+*.p12
+*.jks
+*.keystore
+.signing-backup/
