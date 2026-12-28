@@ -13,7 +13,7 @@ export async function financeUI(main,section,ctx){
   else {
    const f=el('form');let requestId=crypto.randomUUID();
    f.append(field('Nominal uji (Rp)','amount','number','10000',{required:'',min:'1000',max:'10000000',step:'1'}));
-   submit(f,'Buat sesi pembayaran uji',async b=>{const r=await api('/v11/admin/sandbox','POST',{amount:Number(b.amount),request_id:requestId});toast('Sesi uji: '+states[r.payment.state]);await render();});
+   submit(f,'Buat sesi pembayaran uji',async b=>{const r=await api('/v11/admin/sandbox','POST',{amount:Number(b.amount),request_id:requestId});toast('Sesi uji: '+states[r.payment.state]+(r.diagnostic?' ('+r.diagnostic+')':''));await render();});
    main.append(panel('Sesi baru',f));
   }
   for(const p of data.items){

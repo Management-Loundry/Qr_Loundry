@@ -6,11 +6,19 @@ const enc=new TextEncoder();
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const keyReady=e=>typeof e.MIDTRANS_SANDBOX_SERVER_KEY==='string'&&/^SB-Mid-server-[A-Za-z0-9_.-]{8,}$/.test(e.MIDTRANS_SANDBOX_SERVER_KEY)&&typeof e.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY==='string'&&e.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY.length>=16&&e.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY.length<=512&&e.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY!==e.MIDTRANS_SANDBOX_SERVER_KEY;
 const paymentCols='id,request_id,provider_order_id,amount,state,provider_status,transaction_id,redirect_url,revision,created_at,updated_at';
+// Only a safe, fixed category/HTTP status can reach the authenticated administrator.
+class GatewayError extends Error {constructor(code){super('Midtrans gateway error');this.code=code;}}
+const diagnostic=e=>e instanceof GatewayError?e.code:'respons tidak valid';
 async function gateway(env,url,opts={}) {
- const r=await fetch(url,{...opts,redirect:'error',signal:AbortSignal.timeout(12000),headers:{accept:'application/json','content-type':'application/json',authorization:'Basic '+btoa(env.MIDTRANS_SANDBOX_SERVER_KEY+':')}});
- if(!r.ok)throw new Error('gateway unavailable');
- const raw=await r.text();if(raw.length>65536)throw new Error('invalid response');
- const data=JSON.parse(raw);if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('invalid response');return data;
+ let r;
+ try{r=await fetch(url,{...opts,redirect:'error',signal:AbortSignal.timeout(12000),headers:{accept:'application/json','content-type':'application/json',authorization:'Basic '+btoa(env.MIDTRANS_SANDBOX_SERVER_KEY+':')}});}
+ catch(e){throw new GatewayError(e?.name==='TimeoutError'||e?.name==='AbortError'?'waktu tunggu habis':'koneksi gagal');}
+ if(!r.ok)throw new GatewayError('HTTP '+r.status);
+ const raw=await r.text();if(raw.length>65536)throw new GatewayError('respons tidak valid');
+ let data;try{data=JSON.parse(raw);}catch{throw new GatewayError('respons tidak valid');}
+ if(!data||typeof data!=='object'||Array.isArray(data))throw new GatewayError('respons tidak valid');
+ if(!data.transaction_status&&typeof data.status_code==='string'&&/^[45][0-9]{2}$/.test(data.status_code))throw new GatewayError('API '+data.status_code);
+ return data;
 }
 function redirectUrl(s) {
  if(typeof s!=='string'||s.length>1500)return null;
@@ -46,15 +54,15 @@ export async function finance(req,env,h) {
  if(!enabled||!schema)fail(503,'V11 belum aktif.');
  const getPayment=id=>select(db,'SELECT '+paymentCols+' FROM v11_sandbox_payments WHERE id=?',id);
  const checkKeys=()=>{if(!keyReady(env))fail(503,'Kunci Midtrans Sandbox belum dikonfigurasi.');};
- async function refresh(id,notificationTransactionId) {
+ async function refresh(id,notificationTransactionId,adminDiagnostic=false) {
   checkKeys();
   for(let i=0;i<3;i++){
    const row=await getPayment(id);if(!row)fail(404,'Pembayaran uji tidak ditemukan.');
-   let p;
+   let p,lastError;
    const candidate=row.transaction_id||notificationTransactionId;
    try{p=await gateway(env,core+'/v2/'+encodeURIComponent(row.provider_order_id)+'/status');}
-   catch{if(candidate&&/^[A-Za-z0-9_-]{1,100}$/.test(candidate)){try{p=await gateway(env,core+'/v2/'+encodeURIComponent(candidate)+'/status');}catch{}}}
-   if(!p)fail(502,'Status Midtrans belum tersedia. Coba lagi setelah pembayaran uji.');
+   catch(e){lastError=e;if(candidate&&/^[A-Za-z0-9_-]{1,100}$/.test(candidate)){try{p=await gateway(env,core+'/v2/'+encodeURIComponent(candidate)+'/status');}catch(e2){lastError=e2;}}}
+   if(!p)fail(502,adminDiagnostic?'Status Midtrans belum tersedia ('+diagnostic(lastError)+').':'Status Midtrans belum tersedia. Coba lagi setelah pembayaran uji.');
    if(p.order_id!==row.provider_order_id||!exactAmount(p.gross_amount,row.amount)||(p.currency!==undefined&&p.currency!=='IDR')||typeof p.transaction_status!=='string'||!/^[a-z_]{1,40}$/i.test(p.transaction_status)||typeof p.transaction_id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(p.transaction_id))fail(502,'Status Midtrans tidak cocok dengan transaksi uji.');
    if(row.transaction_id&&row.transaction_id!==p.transaction_id)fail(409,'Identitas transaksi berubah. Periksa dashboard Midtrans.');
    const incoming=normalize(p),state=nextState(row.state,incoming);
@@ -109,15 +117,15 @@ export async function finance(req,env,h) {
   const id=crypto.randomUUID(),order='QRTEST-'+id,now=Date.now();
   const inserted=await stmt(db,"INSERT INTO v11_sandbox_payments(id,request_id,provider_order_id,amount,state,created_at,updated_at) VALUES(?,?,?,?,'creating',?,?) ON CONFLICT(request_id) DO NOTHING RETURNING id",id,rid,order,amount,now,now).first();
   if(!inserted){const p=await select(db,'SELECT '+paymentCols+' FROM v11_sandbox_payments WHERE request_id=?',rid);if(p.amount!==amount)fail(409,'Permintaan sudah digunakan.');return json({mode:'sandbox',payment:p});}
-  let redirect=null;try{const p=await gateway(env,snap+'/snap/v1/transactions',{method:'POST',body:JSON.stringify({transaction_details:{order_id:order,gross_amount:amount}})});redirect=redirectUrl(p.redirect_url);}catch{/* An ambiguous network result must not trigger a second charge. */}
+  let redirect=null,reason=null;try{const p=await gateway(env,snap+'/snap/v1/transactions',{method:'POST',body:JSON.stringify({transaction_details:{order_id:order,gross_amount:amount}})});redirect=redirectUrl(p.redirect_url);if(!redirect)reason='URL checkout tidak valid';}catch(e){reason=diagnostic(e);/* An ambiguous network result must not trigger a second charge. */}
   await stmt(db,"UPDATE v11_sandbox_payments SET state=?,redirect_url=?,revision=revision+1,updated_at=? WHERE id=? AND state='creating'",redirect?'awaiting':'unknown',redirect,Date.now(),id).run();
-  return json({mode:'sandbox',payment:await getPayment(id)},201);
+  return json({mode:'sandbox',payment:await getPayment(id),...(reason?{diagnostic:reason}:{})},201);
  }
  const m=/^\/admin\/sandbox\/([^/]+)\/refresh$/.exec(path);
  if(m&&method==='POST'){
   if(!uuid.test(m[1]))fail(404,'Pembayaran uji tidak ditemukan.');
   await limit(db,key,req,'v11-refresh',60);
-  return json({mode:'sandbox',payment:await refresh(m[1])});
+  return json({mode:'sandbox',payment:await refresh(m[1],null,true)});
  }
  fail(404,'Halaman tidak ditemukan.');
 }

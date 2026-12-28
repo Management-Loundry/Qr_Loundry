@@ -46,7 +46,7 @@ test('V11 sandbox: additive isolation, auth, idempotency, verified notify and pr
  assert.equal((await f('/health',{},200)).sandbox_configured,false);
  env.MIDTRANS_SANDBOX_SERVER_KEY='SB-Mid-server-test.example_fake_key';
  assert.equal((await f('/health',{},200)).sandbox_configured,true);
- const oldFetch=globalThis.fetch;let posts=0,gets=0,providerId='',status='pending',gross='10000.00',fraud='accept',providerCurrency='IDR',externalRedirect=false,throwPost=false;
+ const oldFetch=globalThis.fetch;let posts=0,gets=0,providerId='',status='pending',gross='10000.00',fraud='accept',providerCurrency='IDR',externalRedirect=false,throwPost=false,httpError=0,apiError=false;
  globalThis.fetch=async(url,o)=>{
   assert.equal(o.redirect,'error');assert.equal(o.headers.authorization,'Basic '+btoa(env.MIDTRANS_SANDBOX_SERVER_KEY+':'));
   if(url==='https://app.sandbox.midtrans.com/snap/v1/transactions'){
@@ -55,7 +55,9 @@ test('V11 sandbox: additive isolation, auth, idempotency, verified notify and pr
    assert.equal(body.transaction_details.gross_amount,10000);
    return Response.json({token:'fake',redirect_url:externalRedirect?'https://evil.invalid/pay':'https://app.sandbox.midtrans.com/snap/v2/vtweb/fake'});
   }
-  assert.equal(url,'https://api.sandbox.midtrans.com/v2/'+providerId+'/status');gets++;
+  assert.ok([providerId,'test-transaction'].map(id=>'https://api.sandbox.midtrans.com/v2/'+id+'/status').includes(url));gets++;
+  if(httpError)return Response.json({error:'private provider error'}, {status:httpError});
+  if(apiError)return Response.json({status_code:'404',status_message:'private provider error'});
   return Response.json({order_id:providerId,gross_amount:gross,currency:providerCurrency,transaction_status:status,transaction_id:'test-transaction',status_code:status==='pending'?'201':'200',fraud_status:fraud});
  };
  try{
@@ -64,10 +66,12 @@ test('V11 sandbox: additive isolation, auth, idempotency, verified notify and pr
   assert.equal((await create(payload,200)).payment.id,p.id);await create({...payload,amount:20000},409);assert.equal(posts,1);
   const refresh=(want=200)=>f('/admin/sandbox/'+p.id+'/refresh',method('POST',{},root),want);
   assert.equal((await refresh()).payment.state,'pending');
+  httpError=401;assert.equal((await refresh(502)).error,'Status Midtrans belum tersedia (HTTP 401).');httpError=0;
+  apiError=true;assert.equal((await refresh(502)).error,'Status Midtrans belum tersedia (API 404).');apiError=false;
   const b={order_id:providerId,gross_amount:'10000.00',status_code:'200',signature_key:'0'.repeat(128)};
   const sign=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-512',new TextEncoder().encode(x.order_id+x.status_code+x.gross_amount+env.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY))),v=>v.toString(16).padStart(2,'0')).join('');
   const notify=(data,want)=>f('/webhook/midtrans',method('POST',data),want);
-  await notify(b,403);assert.equal(gets,1);
+  await notify(b,403);assert.equal(gets,5);
   b.signature_key=await sign(b);gross='11000.00';await notify(b,502);gross='10000.00';providerCurrency='USD';await notify(b,502);providerCurrency='IDR';
   status='capture';fraud='challenge';await notify(b,200);assert.equal((await refresh()).payment.state,'review');
   status='capture';fraud='accept';await notify(b,200);assert.equal((await refresh()).payment.state,'captured');
@@ -76,7 +80,7 @@ test('V11 sandbox: additive isolation, auth, idempotency, verified notify and pr
   status='pending';await notify(b,200);assert.equal((await refresh()).payment.state,'paid');
   status='refund';await notify(b,200);assert.equal((await refresh()).payment.state,'refund');
   status='settlement';await notify(b,200);assert.equal((await refresh()).payment.state,'refund');
-  externalRedirect=true;assert.equal((await create({...payload,request_id:crypto.randomUUID()},201)).payment.state,'unknown');
+  externalRedirect=true;const badRedirect=await create({...payload,request_id:crypto.randomUUID()},201);assert.equal(badRedirect.payment.state,'unknown');assert.equal(badRedirect.diagnostic,'URL checkout tidak valid');
   throwPost=true;const uncertain={...payload,request_id:crypto.randomUUID()};assert.equal((await create(uncertain,201)).payment.state,'unknown');assert.equal((await create(uncertain,200)).payment.state,'unknown');assert.equal(posts,3);
   assert.equal(db.sqlite.prepare('SELECT count(*) AS n FROM orders').get().n,1);assert.equal(db.sqlite.prepare('SELECT count(*) AS n FROM market_orders').get().n,0);assert.equal(db.sqlite.prepare('SELECT count(*) AS n FROM v09_jobs').get().n,0);
   assert.equal((await f('/ledger?kind=seller',{token:root},200)).summary.count,0);
