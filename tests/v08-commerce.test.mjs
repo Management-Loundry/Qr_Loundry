@@ -49,17 +49,35 @@ test('V08 commerce: tenancy, snapshots, COD, concurrency guards, idempotency and
  });
  await t.test('products, inventory, images, seller cross-ID isolation and public catalog',async()=>{
    p1=(await v(env,'/seller/products',method('POST',product('Sabun',100000,3),s1),201)).id;
-   p2=(await v(env,'/seller/products',method('POST',product('Kopi',50000,4),s2),201)).id;
+   p2=(await v(env,'/seller/products',method('POST',{...product('Kopi',50000,4),category:'Minuman'},s2),201)).id;
    p3=(await v(env,'/seller/products',method('POST',product('Tas',30000,2),s1),201)).id;
    await v(env,'/seller/products',method('POST',{...product('Ilegal',100,1),store_id:store2},s1),400);
    await v(env,'/seller/products/'+p2,method('PATCH',{...product('Ubah',1,10),revision:1},s1),404);
    assert.equal((await v(env,'/seller/products',{token:s1},200)).items.length,2);
    assert.equal((await v(env,'/catalog?q=kopi',{},200)).items[0].id,p2);
+   const catalog=await v(env,'/catalog?category=Minuman',{},200);
+   assert.deepEqual(catalog.categories,['Kebutuhan','Minuman']);
+   assert.deepEqual(catalog.items.map(x=>x.id),[p2]);
+   assert.equal((await v(env,'/catalog?category=Minuman&q=Sabun',{},200)).items.length,0);
+   assert.deepEqual((await v(env,'/seller/products?q=Sabun',{token:s1},200)).items.map(x=>x.id),[p1]);
+   assert.equal((await v(env,'/seller/products?q=Kopi',{token:s1},200)).items.length,0);
+
    const image=(token,bytes,mime='image/png')=>worker.fetch(new Request('https://test.invalid/api/market/v08/seller/products/'+p1+'/image',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':mime},body:bytes}),env,{waitUntil(){}});
    const png=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVv0AAAAASUVORK5CYII=','base64'));
    assert.equal((await image(s2,png)).status,404);assert.equal((await image(s1,new Uint8Array(12))).status,400);assert.equal((await image(s1,png,'image/svg+xml')).status,415);
    assert.equal((await image(s1,png)).status,200);
    const r=await request(env,'/api/market/v08/catalog/images/'+p1);assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'image/png');assert.deepEqual(new Uint8Array(await r.arrayBuffer()),png);
+   const privatePath='/api/market/v08/seller/products/'+p1+'/image';
+   assert.equal((await request(env,privatePath)).status,401);
+   assert.equal((await request(env,privatePath,{token:s2})).status,404);
+   assert.equal((await request(env,privatePath,{token:root})).status,403);
+   await v(env,'/seller/products/'+p1,method('PATCH',{...product('Sabun',100000,3),active:false,revision:1},s1),200);
+   assert.equal((await request(env,'/api/market/v08/catalog/images/'+p1)).status,404);
+   const ownPhoto=await request(env,privatePath,{token:s1});
+   assert.equal(ownPhoto.status,200);assert.equal(ownPhoto.headers.get('cache-control'),'no-store');
+   assert.deepEqual(new Uint8Array(await ownPhoto.arrayBuffer()),png);
+   await v(env,'/seller/products/'+p1,method('PATCH',{...product('Sabun',100000,3),revision:2},s1),200);
+
  });
  await t.test('customer authentication isolated and checkout requires explicit fees',async()=>{
    for(const u of ['buyer.one','buyer.two'])await v(env,'/customer/register',method('POST',customer(u)),201);

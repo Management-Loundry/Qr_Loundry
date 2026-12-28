@@ -67,3 +67,7 @@
   Cache-Control: no-cache, must-revalidate
 /shop-v12.css
   Cache-Control: no-cache, must-revalidate
+/market-v12.2.css
+  Cache-Control: no-cache, must-revalidate
+/market-home.js
+  Cache-Control: no-cache, must-revalidate

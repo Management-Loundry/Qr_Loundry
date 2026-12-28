@@ -1,6 +1,6 @@
-import {node,add,money,orderCard} from './commerce-ui.js?v=12.1';
+import {node,add,money,orderCard} from './commerce-ui.js?v=12.2';
 const app=document.querySelector('#app'),notice=document.querySelector('#notice'),key='qr-market-customer-v08';
-let token=sessionStorage.getItem(key)||'',user=null,view='catalog',query='',offset=0,busy=false,cart={},timer;
+let token=sessionStorage.getItem(key)||'',user=null,view='catalog',query=(new URLSearchParams(location.search).get('q')||'').slice(0,80),category='',offset=0,busy=false,cart={},timer;
 try{cart=JSON.parse(sessionStorage.getItem('qr-market-cart-v08')||'{}');if(!cart||typeof cart!=='object')cart={};}catch{}
 const persist=()=>sessionStorage.setItem('qr-market-cart-v08',JSON.stringify(cart));
 function toast(s){notice.textContent=s;notice.hidden=false;clearTimeout(timer);timer=setTimeout(()=>notice.hidden=true,6500);}
@@ -17,18 +17,30 @@ const panel=(title,...items)=>add(node('section','panel'),h('h2',title),...items
 const count=()=>Object.values(cart).reduce((s,p)=>s+p.quantity,0);
 const go=async(v)=>{view=v;offset=0;await render();};
 function pager(items,size){const prev=btn('Sebelumnya',async()=>{offset=Math.max(0,offset-size);await render();},'secondary'),next=btn('Berikutnya',async()=>{offset+=size;await render();},'secondary');prev.disabled=offset===0;next.disabled=items.length<size;return add(node('div','pager'),prev,h('span','Halaman '+(1+offset/size),'muted'),next);}
-function nav(){const bar=add(node('nav','shop-nav'),btn('Belanja',()=>go('catalog'),view==='catalog'?'':'secondary'),btn('Keranjang ('+count()+')',()=>go('cart'),view==='cart'?'':'secondary'),btn('Pesanan',()=>go('orders'),view==='orders'?'':'secondary'),btn(user?'Keluar · '+user.username:'Masuk',async()=>{if(user){try{await api('/customer/logout','POST');}finally{token='';user=null;sessionStorage.removeItem(key);await go('catalog');}}else await go('login');},'secondary'));bar.setAttribute('aria-label','Menu pembeli');for(const [i,b] of [...bar.children].entries()){const symbol=h('span',['⌂','▣','≡','◎'][i],'nav-icon');symbol.setAttribute('aria-hidden','true');b.prepend(symbol);if(!b.classList.contains('secondary'))b.setAttribute('aria-current','page');}return bar;}
+function nav(){const bar=add(node('nav','shop-nav'),btn('Belanja',()=>go('catalog'),view==='catalog'?'':'secondary'),btn('Keranjang ('+count()+')',()=>go('cart'),view==='cart'?'':'secondary'),btn('Pesanan',()=>go('orders'),view==='orders'?'':'secondary'),btn(user?'Keluar':'Masuk',async()=>{if(user){try{await api('/customer/logout','POST');}finally{token='';user=null;sessionStorage.removeItem(key);await go('catalog');}}else await go('login');},'secondary'));bar.setAttribute('aria-label','Menu pembeli');for(const [i,b] of [...bar.children].entries()){const symbol=h('span',['⌂','▣','≡','◎'][i],'nav-icon');symbol.setAttribute('aria-hidden','true');b.prepend(symbol);if(!b.classList.contains('secondary'))b.setAttribute('aria-current','page');}return bar;}
 async function render(){app.replaceChildren(nav());if(view==='login'||view==='register')return account();if(view==='cart')return cartView();if(view==='orders')return orders();return catalog();}
 async function catalog(){
- const search=node('form','searchbar');const inp=node('input');inp.placeholder='Cari produk, kategori atau toko';inp.name='q';inp.value=query;
- add(search,inp);submit(search,'Cari',async b=>{query=b.q;offset=0;await render();});
- add(app,add(node('section','shop-hero'),h('h1','Belanja dari berbagai toko'),h('p','Pesan barang dengan COD atau ambil sendiri.'),search));
- const {items}=await api('/catalog?q='+encodeURIComponent(query)+'&offset='+offset);
- const grid=node('div','product-grid');
- for(const p of items){const card=node('article','product-card');if(p.has_image){const im=node('img','product-photo');im.src='/api/market/v08/catalog/images/'+p.id+'?v='+p.updated_at;im.alt=p.name;im.loading='lazy';card.append(im);}else card.append(h('div','Foto belum tersedia','product-placeholder'));
- const b=btn('Tambah ke keranjang',()=>{const old=cart[p.id]?.quantity||0;if(old>=Math.min(p.stock,100))throw Error('Stok tidak mencukupi.');cart[p.id]={...p,quantity:old+1};persist();app.firstChild.replaceWith(nav());toast('Ditambahkan ke keranjang.');});b.disabled=p.stock<1;
- add(card,add(node('div','product-body'),h('p',p.store_name+' · '+p.region,'muted'),h('h3',p.name),h('strong',money(p.price),'product-price'),h('p',p.description||p.category,'product-description'),h('p','Stok '+p.stock,'muted'),b));grid.append(card);}
- add(app,h('h2','Katalog produk'),items.length?grid:h('div','Belum ada produk yang tersedia.','empty'),pager(items,48));
+ const search=node('form','searchbar');const inp=node('input');inp.placeholder='Cari barang atau nama toko';inp.setAttribute('aria-label','Cari barang atau nama toko');inp.name='q';inp.value=query;inp.type='search';inp.maxLength=80;
+ add(search,inp);submit(search,'Cari',async b=>{query=b.q.trim();offset=0;await render();});
+ const hero=add(node('section','catalog-intro'),add(node('div','catalog-heading'),h('h1','Belanja lokal'),h('p','Pilih produk dari toko sekitar. Bayar COD atau ambil sendiri.','muted')),search);
+ app.append(hero);
+ const {items,categories=[]}=await api('/catalog?q='+encodeURIComponent(query)+'&category='+encodeURIComponent(category)+'&offset='+offset);
+ const cats=[...new Set([...categories,...(category?[category]:[]),...items.map(p=>p.category)].filter(Boolean))];
+ const chips=node('div','category-strip');chips.setAttribute('aria-label','Kategori produk');
+ for(const c of ['',...cats]){const chip=btn(c||'Semua',async()=>{category=c;offset=0;await render();},c===category?'category-chip selected':'category-chip secondary');chip.setAttribute('aria-pressed',String(c===category));chips.append(chip);}
+ app.append(add(node('section','category-block'),h('h2','Kategori'),chips));
+ const grid=node('div','product-grid catalog-grid');
+ for(const p of items){
+   const card=node('article','product-card');
+   const photo=node('div','product-frame');
+   if(p.has_image){const im=node('img','product-photo');im.src='/api/market/v08/catalog/images/'+p.id+'?v='+p.updated_at;im.alt=p.name;im.loading='lazy';im.onerror=()=>photo.replaceChildren(h('div','Foto tidak tersedia','product-placeholder'));photo.append(im);}else photo.append(h('div','Belum ada foto','product-placeholder'));
+   card.append(photo);
+   const b=btn('Tambah ke keranjang',()=>{const old=cart[p.id]?.quantity||0;if(old>=Math.min(p.stock,100))throw Error('Stok tidak mencukupi.');cart[p.id]={...p,quantity:old+1};persist();app.firstChild.replaceWith(nav());toast('Ditambahkan ke keranjang.');},'add-cart');b.disabled=p.stock<1;if(p.stock<1)b.textContent='Stok habis';
+   const details=p.description?add(node('details','product-details'),h('summary','Detail produk'),h('p',p.description)):null;
+   add(card,add(node('div','product-body'),h('p',p.category,'catalog-category'),h('h3',p.name),h('strong',money(p.price),'product-price'),h('p',p.store_name+' · '+p.region,'store-line'),h('p',p.stock>0?'Stok '+p.stock:'Habis','stock-line '+(p.stock>0?'in-stock':'out-stock')),details,b));grid.append(card);
+ }
+ const title=add(node('div','row between catalog-title'),h('h2',category||'Semua produk'),query||category?btn('Reset filter',async()=>{query='';category='';offset=0;await render();},'secondary'):null);
+ add(app,title,items.length?grid:h('div',query||category?'Tidak ada produk yang cocok.':'Belum ada produk yang tersedia.','empty'),pager(items,48));
 }
 function account(){
  const register=view==='register',form=node('form');
