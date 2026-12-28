@@ -1,4 +1,4 @@
-import {node,add,money} from './commerce-ui.js';
+import {node,add,money} from './commerce-ui.js?v=12.1';
 const states={waiting:'Menunggu barang siap',open:'Tersedia',assigned:'Tugas diambil',collected:'Dalam perjalanan',problem:'Kendala serah terima',delivered:'Diterima',cancelled:'Dibatalkan'};
 const title=j=>j.kind==='marketplace'?'Antar pesanan toko':j.leg==='pickup'?'Jemput laundry':'Antar laundry';
 export async function dispatchUI(main,section,ctx){
