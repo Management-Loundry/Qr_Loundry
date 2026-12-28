@@ -10,7 +10,7 @@ class D1 {
 }
 const migrationFiles=readdirSync(new URL('../migrations/',import.meta.url)).filter(f=>f.endsWith('.sql')).sort();
 const apply=(db,files)=>{for(const file of files)db.sqlite.exec(readFileSync(new URL('../migrations/'+file,import.meta.url),'utf8'));};
-const envFor=db=>({DB:db,ADMIN_PASSWORD:'OnlyLaundry!Test2026',MARKET_ADMIN_PASSWORD:'MarketplaceRoot!Test2026',MARKET_AUTH_KEY:'ab'.repeat(32),MARKET_ENABLED:'true',MARKET_V08_ENABLED:'true',MARKET_V09_ENABLED:'true',BYPASS_LOGIN:'false'});
+const envFor=db=>({DB:db,ADMIN_PASSWORD:'OnlyLaundry!Test2026',MARKET_ADMIN_PASSWORD:'MarketplaceRoot!Test2026',MARKET_AUTH_KEY:'ab'.repeat(32),MARKET_ENABLED:'true',MARKET_V08_ENABLED:'true',MARKET_V09_ENABLED:'true',MARKET_V11_ENABLED:'true',BYPASS_LOGIN:'false'});
 let counter=0;
 async function request(env,path,{method='GET',data,token,ip}={}) {
  const headers={'content-type':'application/json','cf-connecting-ip':ip||'v07-test-'+(++counter)};
@@ -100,8 +100,17 @@ test('V09: additive schema, laundry plan snapshots, self claim, custody and COD'
   await act(j,'claim',c2);await act(job(order.id,'delivery'),'collect',c2);await s(3,'cancelled',409);
   await act(job(order.id,'delivery'),'problem',c2,{note:'Penerima tidak tersedia'});await act(job(order.id,'delivery'),'deliver',c2,{recipient:'Uji',cod_received:true},409);await act(job(order.id,'delivery'),'resume',c2,{note:'Penerima sudah tersedia'});
   await act(job(order.id,'delivery'),'deliver',c2,{recipient:'Uji'},400);await act(job(order.id,'delivery'),'deliver',c2,{recipient:'Uji',cod_received:true});
+  assert.equal((await mp(env,'/v11/ledger?kind=courier',{token:c2},200)).summary.awaiting_cod,8000);
+  assert.equal((await mp(env,'/v11/ledger?kind=seller',{token:sellerToken},200)).summary.count,0);
   await s(3,'completed',200,{cash_received:true});assert.equal((await v(env,'/seller/orders',{token:sellerToken},200)).items[0].dispatch.state,'delivered');
   assert.equal((await v(env,'/seller/report',{token:sellerToken},200)).totals.seller_net,95000);
   assert.ok((await adminJobs()).items.length>=4);
+  const ledger=await mp(env,'/v11/ledger?kind=seller',{token:sellerToken},200);
+  assert.equal(ledger.summary.count,1);assert.equal(ledger.summary.commission,5000);assert.equal(ledger.summary.seller_net,95000);assert.equal(ledger.summary.platform_net,7000);assert.equal(ledger.summary.platform_due,15000);assert.equal(ledger.summary.unallocated_courier_fee,0);assert.equal(ledger.items[0].buyer_name,undefined);
+  const income=await mp(env,'/v11/ledger?kind=courier',{token:c2},200);assert.equal(income.summary.marketplace,8000);assert.equal(income.summary.awaiting_cod,0);assert.ok(income.items.every(x=>x.courier_id===income.items[0].courier_id));assert.equal(income.items[0].from_address,undefined);
+  const all=await mp(env,'/v11/ledger?kind=courier',{token:root},200);assert.equal(all.summary.accrued,20000);assert.equal(all.summary.laundry,12000);assert.equal(all.summary.marketplace,8000);
+  await mp(env,'/v11/ledger?kind=seller',{token:c2},403);await mp(env,'/v11/ledger?kind=courier',{token:sellerToken},403);await mp(env,'/v11/ledger',{token:buyer},401);
+  await mp(env,'/register/seller',method('POST',seller('seller.other','Toko lain')),201);const otherSeller=(await mp(env,'/admin/accounts?role=seller',{token:root},200)).items.find(x=>x.username==='seller.other');await mp(env,'/admin/accounts/'+otherSeller.id+'/status',method('POST',{status:'active',revision:otherSeller.revision},root),200);const oth=(await login(env,'seller','seller.other','SellerOnly!2026')).token;assert.equal((await mp(env,'/v11/ledger',{token:oth},200)).summary.count,0);
+
  });
 });
