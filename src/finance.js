@@ -9,16 +9,33 @@ const paymentCols='id,request_id,provider_order_id,amount,state,provider_status,
 // Only a safe, fixed category/HTTP status can reach the authenticated administrator.
 class GatewayError extends Error {constructor(code){super('Midtrans gateway error');this.code=code;}}
 const diagnostic=e=>e instanceof GatewayError?e.code:'respons tidak valid';
+function networkDiagnostic(e,aborted){
+ // Do not return exceptions, URLs, request headers or arbitrary provider text.
+ const hint=String(e?.name||'')+' '+String(e?.message||'')+' '+String(e?.cause?.code||'');
+ if(aborted||/TimeoutError|AbortError|timed? ?out|ETIMEDOUT/i.test(hint))return 'waktu tunggu habis';
+ if(/ENOTFOUND|EAI_AGAIN|DNS|resolve host|name resolution/i.test(hint))return 'DNS gagal';
+ if(/certificate|TLS|SSL|CERT_/i.test(hint))return 'TLS gagal';
+ if(/ECONNREFUSED|ECONNRESET|connection refused|connection reset/i.test(hint))return 'koneksi terputus';
+ if(/not implemented|not supported|not a function|unavailable in this runtime/i.test(hint))return 'runtime jaringan tidak mendukung';
+ if(/blocked|denied|not allowed|disallowed|restricted/i.test(hint))return 'akses jaringan ditolak';
+ if(/redirect/i.test(hint))return 'redirect ditolak';
+ return 'koneksi gagal';
+}
 async function gateway(env,url,opts={}) {
- let r;
- try{r=await fetch(url,{...opts,redirect:'error',signal:AbortSignal.timeout(12000),headers:{accept:'application/json','content-type':'application/json',authorization:'Basic '+btoa(env.MIDTRANS_SANDBOX_SERVER_KEY+':')}});}
- catch(e){throw new GatewayError(e?.name==='TimeoutError'||e?.name==='AbortError'?'waktu tunggu habis':'koneksi gagal');}
- if(!r.ok)throw new GatewayError('HTTP '+r.status);
- const raw=await r.text();if(raw.length>65536)throw new GatewayError('respons tidak valid');
- let data;try{data=JSON.parse(raw);}catch{throw new GatewayError('respons tidak valid');}
- if(!data||typeof data!=='object'||Array.isArray(data))throw new GatewayError('respons tidak valid');
- if(!data.transaction_status&&typeof data.status_code==='string'&&/^[45][0-9]{2}$/.test(data.status_code))throw new GatewayError('API '+data.status_code);
- return data;
+ // Keep the authorization scoped to an exact Sandbox origin, never follow redirects.
+ const target=new URL(url);
+ if(![snap,core].includes(target.origin)||target.username||target.password)throw new GatewayError('tujuan tidak valid');
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ try{
+  const r=await fetch(url,{...opts,redirect:'manual',signal:controller.signal,headers:{accept:'application/json','content-type':'application/json',authorization:'Basic '+btoa(env.MIDTRANS_SANDBOX_SERVER_KEY+':')}});
+  if(!r.ok)throw new GatewayError('HTTP '+r.status);
+  const raw=await r.text();if(raw.length>65536)throw new GatewayError('respons tidak valid');
+  let data;try{data=JSON.parse(raw);}catch{throw new GatewayError('respons tidak valid');}
+  if(!data||typeof data!=='object'||Array.isArray(data))throw new GatewayError('respons tidak valid');
+  if(!data.transaction_status&&typeof data.status_code==='string'&&/^[45][0-9]{2}$/.test(data.status_code))throw new GatewayError('API '+data.status_code);
+  return data;
+ }catch(e){if(e instanceof GatewayError)throw e;throw new GatewayError(networkDiagnostic(e,controller.signal.aborted));}
+ finally{clearTimeout(timer);}
 }
 function redirectUrl(s) {
  if(typeof s!=='string'||s.length>1500)return null;
