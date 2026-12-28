@@ -4,7 +4,7 @@ const snap='https://app.sandbox.midtrans.com';
 const core='https://api.sandbox.midtrans.com';
 const enc=new TextEncoder();
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const keyReady=e=>typeof e.MIDTRANS_SANDBOX_SERVER_KEY==='string'&&/^SB-Mid-server-[A-Za-z0-9_-]{8,}$/.test(e.MIDTRANS_SANDBOX_SERVER_KEY)&&typeof e.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY==='string'&&e.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY.length>=16&&e.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY.length<=512&&e.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY!==e.MIDTRANS_SANDBOX_SERVER_KEY;
+const keyReady=e=>typeof e.MIDTRANS_SANDBOX_SERVER_KEY==='string'&&/^SB-Mid-server-[A-Za-z0-9_.-]{8,}$/.test(e.MIDTRANS_SANDBOX_SERVER_KEY)&&typeof e.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY==='string'&&e.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY.length>=16&&e.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY.length<=512&&e.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY!==e.MIDTRANS_SANDBOX_SERVER_KEY;
 const paymentCols='id,request_id,provider_order_id,amount,state,provider_status,transaction_id,redirect_url,revision,created_at,updated_at';
 async function gateway(env,url,opts={}) {
  const r=await fetch(url,{...opts,redirect:'error',signal:AbortSignal.timeout(12000),headers:{accept:'application/json','content-type':'application/json',authorization:'Basic '+btoa(env.MIDTRANS_SANDBOX_SERVER_KEY+':')}});

@@ -42,6 +42,10 @@ test('V11 sandbox: additive isolation, auth, idempotency, verified notify and pr
  await f('/ledger',{token:sellerToken},403);
  env.MIDTRANS_SANDBOX_SERVER_KEY='SB-Mid-server-fake_test_key';env.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY='fake-signature-secret-for-unit-test';
  assert.equal((await f('/health',{},200)).sandbox_configured,true);
+ env.MIDTRANS_SANDBOX_SERVER_KEY='Mid-server-test.example_fake_key';
+ assert.equal((await f('/health',{},200)).sandbox_configured,false);
+ env.MIDTRANS_SANDBOX_SERVER_KEY='SB-Mid-server-test.example_fake_key';
+ assert.equal((await f('/health',{},200)).sandbox_configured,true);
  const oldFetch=globalThis.fetch;let posts=0,gets=0,providerId='',status='pending',gross='10000.00',fraud='accept',providerCurrency='IDR',externalRedirect=false,throwPost=false;
  globalThis.fetch=async(url,o)=>{
   assert.equal(o.redirect,'error');assert.equal(o.headers.authorization,'Basic '+btoa(env.MIDTRANS_SANDBOX_SERVER_KEY+':'));
