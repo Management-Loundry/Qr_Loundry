@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laundry</title><link rel="icon" href="/icon.svg">
+<style>
+:root{--c:#0d9488}*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f4f6fa;color:#1a1a1a;padding-bottom:80px}
+header{background:var(--c);color:#fff;padding:16px;display:flex;gap:12px;align-items:center}header img{width:46px;height:46px;border-radius:10px;object-fit:cover;background:#fff}header h1{font-size:18px;margin:0}header small{opacity:.85}
+main{max-width:520px;margin:auto;padding:12px}.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee}
+input,textarea{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin:4px 0 8px;font:inherit}
+button{background:var(--c);color:#fff;border:0;border-radius:10px;padding:12px;font:inherit;font-weight:600;width:100%}.sm{background:#eee;color:#333;margin-top:8px}
+.q{display:flex;align-items:center;gap:8px}.q button{width:32px;height:32px;padding:0;border-radius:50%}
+.step{padding:6px 0 6px 22px;position:relative;color:#999}.step:before{content:"";position:absolute;left:0;top:11px;width:12px;height:12px;border-radius:50%;background:#ddd}.step.done{color:#111}.step.done:before{background:var(--c)}
+#fab{position:fixed;right:14px;bottom:14px;width:auto;border-radius:30px;padding:14px 18px;box-shadow:0 2px 8px #0003}
+#chat{position:fixed;right:10px;left:10px;bottom:70px;max-width:420px;margin-left:auto;background:#fff;border-radius:16px;box-shadow:0 4px 20px #0004;display:none;flex-direction:column;height:60vh}
+#msgs{flex:1;overflow:auto;padding:12px}.m{margin:6px 0;padding:8px 12px;border-radius:12px;max-width:85%;white-space:pre-wrap}.u{background:var(--c);color:#fff;margin-left:auto}.a{background:#eef1f6}
+#chat .in{display:flex;gap:6px;padding:8px}#chat .in input{margin:0}#chat .in button{width:70px}
+</style><link rel="stylesheet" href="/modern-blue.css"></head><body>
+<header><img id="lg" alt=""><div><h1 id="nm">Laundry</h1><small id="tg"></small></div></header>
+<main>
+<div class="card" id="trk" hidden></div>
+<div class="card"><b>Pilih layanan</b><div id="menu">Memuat...</div></div>
+<div class="card"><b>Data pesanan</b><div id="transport" hidden><p id="outlet"></p><label><input type="checkbox" id="pickup" checked style="width:auto"> Jemput di alamat saya</label><br><label><input type="checkbox" id="delivery" checked style="width:auto"> Antar kembali ke alamat saya</label></div><input id="n" placeholder="Nama"><input id="p" type="tel" placeholder="No. WhatsApp"><textarea id="a" rows="2" placeholder="Alamat lengkap"></textarea><textarea id="o" rows="2" placeholder="Catatan (opsional)"></textarea>
+<b id="tot">Total: Rp0</b><br><br><button id="go">Pesan Jemput Laundry</button></div>
+<div class="card"><b>Lacak pesanan</b><input id="kd" placeholder="Kode pesanan"><button class="sm" onclick="track($('#kd').value.trim().toUpperCase())">Lacak</button><div id="mine"></div></div>
+</main>
+<button id="fab" onclick="tg()">💬 Tanya AI</button>
+<div id="chat"><div id="msgs"><div class="m a">Halo! Tanya soal harga, jam buka, atau status cucian Anda 😊</div></div><div class="in"><input id="cm" placeholder="Ketik pertanyaan..."><button id="cs">Kirim</button></div></div>
+<script>
+const $=s=>document.querySelector(s),rp=n=>'Rp'+Number(n).toLocaleString('id-ID'),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const STATUS=['Baru','Dijemput','Dicuci','Disetrika','Diantar','Selesai'];let cart={},menu=[],cur='',timer,shop={},v09=null,pending=null,total=0;
+const api=(u,b)=>fetch(u,b&&{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
+api('/api/shop').then(d=>{const s=d.shop;if(s.name){document.title=s.name;$('#nm').textContent=s.name}$('#tg').textContent=s.tagline||'';s.logo?$('#lg').src=s.logo:$('#lg').hidden=true;
+ if(s.color)document.documentElement.style.setProperty('--c',s.color);shop=s;v09=d.v09?.ready?d.v09:null;menu=d.services.map(m=>({...m,plan:v09?.plans.find(p=>p.id===m.id)}));if(v09){$('#transport').hidden=false;$('#outlet').textContent=v09.config.outlet_name+' — '+v09.config.address;$('#go').textContent='Pesan Laundry';}draw()});
+function draw(){$('#menu').innerHTML=menu.map(m=>`<div class="row"><div>${esc(m.name)}<br><small>${rp(m.price)}/${esc(m.unit)}${v09?'<br>'+esc(m.plan?.steps?.join(' → ')||'Tahapan belum diatur') : ''}</small></div><div class="q"><button onclick="ch(${m.id},-1)">-</button><span>${cart[m.id]||0}</span><button onclick="ch(${m.id},1)">+</button></div></div>`).join('')||'Belum ada menu.';
+ const sb=Math.round(menu.reduce((t,m)=>t+(cart[m.id]||0)*m.price,0)),fee=!Object.values(cart).some(Boolean)?0:(+shop.free_min>0&&sb>=+shop.free_min)?0:v09?(($('#pickup').checked?v09.config.pickup_fee:0)+($('#delivery').checked?v09.config.delivery_fee:0)):(+shop.ongkir||0);total=sb+fee;
+ $('#tot').innerHTML='Subtotal '+rp(sb)+'<br>Ongkir '+(fee?rp(fee):'Gratis')+(+shop.free_min>0&&fee?' <small>(gratis min. '+rp(shop.free_min)+')</small>':'')+'<br>Total (estimasi): '+rp(sb+fee)}
+const ch=(id,d)=>{cart[id]=Math.max(0,(cart[id]||0)+d);draw()};
+$('#pickup').onchange=$('#delivery').onchange=draw;
+$('#go').onclick=async()=>{const button=$('#go'),items=Object.entries(cart).filter(e=>e[1]).map(e=>({id:+e[0],qty:e[1]}));
+ const pickup=$('#pickup').checked,delivery=$('#delivery').checked;
+ if(!pending&&(!items.length||!$('#n').value.trim()||!$('#p').value.trim()||((!v09||pickup||delivery)&&!$('#a').value.trim())))return alert('Lengkapi layanan, nama, WhatsApp, dan alamat jika memakai kurir.');
+ if(!pending&&v09&&items.some(i=>!menu.find(m=>m.id===i.id)?.plan?.plan))return alert('Ada layanan yang tahapannya belum diatur.');
+ let body={name:$('#n').value,phone:$('#p').value,address:$('#a').value,note:$('#o').value,items};
+ if(v09&&!pending){body={...body,pickup,delivery,request_id:crypto.randomUUID(),config_revision:v09.config.revision,quote_total:total};pending=body;}else if(pending){if(!confirm('Coba kirim kembali pesanan yang sama untuk memastikan tidak terduplikasi?'))return;body=pending;}
+ button.disabled=true;try{const response=await fetch('/api/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),r=await response.json();if(r.error){if(response.status<500)pending=null;return alert(r.error);}
+ pending=null;const l=JSON.parse(localStorage.codes||'[]');if(!l.includes(r.code))l.unshift(r.code);localStorage.codes=JSON.stringify(l.slice(0,10));cart={};draw();myList();track(r.code);alert('Pesanan terkirim! Kode Anda: '+r.code);
+ }catch{alert(pending?'Koneksi terputus. Tekan tombol pesan kembali untuk mengulangi pesanan yang sama.':'Koneksi terputus. Periksa riwayat sebelum mengulangi pesanan.');}finally{button.disabled=false;}};
+const myList=()=>$('#mine').innerHTML=JSON.parse(localStorage.codes||'[]').map(c=>`<button class="sm" onclick="track('${c}')">${c}</button>`).join('');
+async function track(code){if(!code)return;cur=code;clearInterval(timer);const go=async()=>{const d=await api('/api/order/'+code),t=$('#trk');t.hidden=false;if(d.error){t.textContent=d.error;return}
+ const steps=d.workflow?.steps||STATUS,i=d.workflow?.cancelled?d.workflow.step_index:steps.indexOf(d.status),h={};d.history.forEach(x=>h[x.s]=x.t);
+ t.innerHTML=`<b>Pesanan  ${esc(code)}</b> — ${rp(d.total)}<br><small>${d.items.map(x=>x.qty+' '+esc(x.unit)+' '+esc(x.name)).join(', ')}</small><br><br>`+(d.workflow?.cancelled?'<p>Pesanan dibatalkan.</p>':'')+steps.map((x,k)=>`<div class="step ${k<=i?'done':''}">${x}${h[x]?' <small>('+new Date(h[x]).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'})+')</small>':''}</div>`).join('')};
+ await go();timer=setInterval(go,10000);$('#trk').scrollIntoView({behavior:'smooth'})}
+const tg=()=>{const c=$('#chat');c.style.display=c.style.display==='flex'?'none':'flex'};
+async function send(){const t=$('#cm').value.trim();if(!t)return;$('#cm').value='';add(t,'u');const w=add('...','a');w.textContent=(await api('/api/chat',{message:t,code:cur})).reply}
+function add(t,c){const d=document.createElement('div');d.className='m '+c;d.textContent=t;$('#msgs').append(d);d.scrollIntoView();return d}
+$('#cs').onclick=send;$('#cm').onkeydown=e=>e.key==='Enter'&&send();
+myList();const q=new URLSearchParams(location.search).get('kode');if(q)track(q.toUpperCase());
+</script></body></html>
