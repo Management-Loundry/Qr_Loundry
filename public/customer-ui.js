@@ -1,4 +1,4 @@
-import {node,add,money,orderCard} from './commerce-ui.js';
+import {node,add,money,orderCard} from './commerce-ui.js?v=12.1';
 const app=document.querySelector('#app'),notice=document.querySelector('#notice'),key='qr-market-customer-v08';
 let token=sessionStorage.getItem(key)||'',user=null,view='catalog',query='',offset=0,busy=false,cart={},timer;
 try{cart=JSON.parse(sessionStorage.getItem('qr-market-cart-v08')||'{}');if(!cart||typeof cart!=='object')cart={};}catch{}

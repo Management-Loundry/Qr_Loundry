@@ -1,6 +1,6 @@
 import { financeUI } from './finance-ui.js';
-import { dispatchUI } from './dispatch-ui.js';
-import { commerceSeller } from './commerce-ui.js';
+import { dispatchUI } from './dispatch-ui.js?v=12.1';
+import { commerceSeller } from './commerce-ui.js?v=12.1';
 const role=document.body.dataset.marketRole;
 const titles={superadmin:'Super Admin',seller:'Agen / Penjual',courier:'Kurir'};
 const statusText={pending:'Menunggu persetujuan',active:'Aktif',suspended:'Ditangguhkan',rejected:'Ditolak'};

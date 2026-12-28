@@ -33,3 +33,37 @@
 /marketplace
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
   Cache-Control: no-store
+
+# V12: revalidate role scripts and HTML on each visit; keep role CSP intact.
+/
+  Cache-Control: no-cache, must-revalidate
+/index
+  Cache-Control: no-cache, must-revalidate
+/index.html
+  Cache-Control: no-cache, must-revalidate
+/admin
+  Cache-Control: no-cache, must-revalidate
+/admin.html
+  Cache-Control: no-cache, must-revalidate
+/kasir
+  Cache-Control: no-cache, must-revalidate
+/kasir.html
+  Cache-Control: no-cache, must-revalidate
+/laundry
+  Cache-Control: no-cache, must-revalidate
+/laundry.html
+  Cache-Control: no-cache, must-revalidate
+/marketplace-ui.js
+  Cache-Control: no-cache, must-revalidate
+/customer-ui.js
+  Cache-Control: no-cache, must-revalidate
+/dispatch-ui.js
+  Cache-Control: no-cache, must-revalidate
+/commerce-ui.js
+  Cache-Control: no-cache, must-revalidate
+/dashboard-v12.css
+  Cache-Control: no-cache, must-revalidate
+/owner-v12.css
+  Cache-Control: no-cache, must-revalidate
+/shop-v12.css
+  Cache-Control: no-cache, must-revalidate
