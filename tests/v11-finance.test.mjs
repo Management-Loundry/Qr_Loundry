@@ -46,9 +46,9 @@ test('V11 sandbox: additive isolation, auth, idempotency, verified notify and pr
  assert.equal((await f('/health',{},200)).sandbox_configured,false);
  env.MIDTRANS_SANDBOX_SERVER_KEY='SB-Mid-server-test.example_fake_key';
  assert.equal((await f('/health',{},200)).sandbox_configured,true);
- const oldFetch=globalThis.fetch;let posts=0,gets=0,providerId='',status='pending',gross='10000.00',fraud='accept',providerCurrency='IDR',externalRedirect=false,throwPost=false,httpError=0,apiError=false;
+ const oldFetch=globalThis.fetch;let posts=0,gets=0,providerId='',status='pending',gross='10000.00',fraud='accept',providerCurrency='IDR',externalRedirect=false,throwPost=false,httpError=0,apiError=false,networkError=null;
  globalThis.fetch=async(url,o)=>{
-  assert.equal(o.redirect,'error');assert.equal(o.headers.authorization,'Basic '+btoa(env.MIDTRANS_SANDBOX_SERVER_KEY+':'));
+  assert.equal(o.redirect,'manual');assert.ok(o.signal instanceof AbortSignal);assert.equal(o.headers.authorization,'Basic '+btoa(env.MIDTRANS_SANDBOX_SERVER_KEY+':'));
   if(url==='https://app.sandbox.midtrans.com/snap/v1/transactions'){
    posts++;const body=JSON.parse(o.body);providerId=body.transaction_details.order_id;
    if(throwPost)throw new Error('timeout');
@@ -56,7 +56,8 @@ test('V11 sandbox: additive isolation, auth, idempotency, verified notify and pr
    return Response.json({token:'fake',redirect_url:externalRedirect?'https://evil.invalid/pay':'https://app.sandbox.midtrans.com/snap/v2/vtweb/fake'});
   }
   assert.ok([providerId,'test-transaction'].map(id=>'https://api.sandbox.midtrans.com/v2/'+id+'/status').includes(url));gets++;
-  if(httpError)return Response.json({error:'private provider error'}, {status:httpError});
+  if(networkError)throw networkError;
+  if(httpError)return new Response(null,{status:httpError,headers:httpError===302?{location:'https://evil.invalid/'}:{}});
   if(apiError)return Response.json({status_code:'404',status_message:'private provider error'});
   return Response.json({order_id:providerId,gross_amount:gross,currency:providerCurrency,transaction_status:status,transaction_id:'test-transaction',status_code:status==='pending'?'201':'200',fraud_status:fraud});
  };
@@ -68,10 +69,12 @@ test('V11 sandbox: additive isolation, auth, idempotency, verified notify and pr
   assert.equal((await refresh()).payment.state,'pending');
   httpError=401;assert.equal((await refresh(502)).error,'Status Midtrans belum tersedia (HTTP 401).');httpError=0;
   apiError=true;assert.equal((await refresh(502)).error,'Status Midtrans belum tersedia (API 404).');apiError=false;
+  httpError=302;assert.equal((await refresh(502)).error,'Status Midtrans belum tersedia (HTTP 302).');httpError=0;
+  networkError=Object.assign(new Error('private error DNS resolution failed with credential secret'),{cause:{code:'ENOTFOUND'}});assert.equal((await refresh(502)).error,'Status Midtrans belum tersedia (DNS gagal).');networkError=null;
   const b={order_id:providerId,gross_amount:'10000.00',status_code:'200',signature_key:'0'.repeat(128)};
   const sign=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-512',new TextEncoder().encode(x.order_id+x.status_code+x.gross_amount+env.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY))),v=>v.toString(16).padStart(2,'0')).join('');
   const notify=(data,want)=>f('/webhook/midtrans',method('POST',data),want);
-  await notify(b,403);assert.equal(gets,5);
+  await notify(b,403);assert.equal(gets,9);
   b.signature_key=await sign(b);gross='11000.00';await notify(b,502);gross='10000.00';providerCurrency='USD';await notify(b,502);providerCurrency='IDR';
   status='capture';fraud='challenge';await notify(b,200);assert.equal((await refresh()).payment.state,'review');
   status='capture';fraud='accept';await notify(b,200);assert.equal((await refresh()).payment.state,'captured');
