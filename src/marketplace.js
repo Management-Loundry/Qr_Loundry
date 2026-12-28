@@ -1,3 +1,4 @@
+import { finance } from './finance.js';
 import { dispatch } from './dispatch.js';
 import { commerce } from './market-commerce.js';
 // V07 marketplace. This module intentionally does not use the legacy laundry
@@ -313,6 +314,7 @@ export async function marketplace(req,env) {
     if(!enabled(env)||!configured(env))fail(503,'Marketplace belum diaktifkan oleh pengelola.');
     if(!env.DB)fail(503,'Database marketplace belum siap.');
     const db=env.DB,key=await keyFor(env);
+    if(path.startsWith('/v11/'))return await finance(req,env,{json,fail,body,only,str,integer,select,rows,stmt,auth,requireRole,key,limit,hex,eq});
     if(path.startsWith('/v09/'))return await dispatch(req,env,{auth,requireRole,key});
     if(path.startsWith('/v08/'))return await commerce(req,env,{json,fail,bad,body,only,str,username,password,phone,integer,rows,select,stmt,changes,sha,mac,key,hashPassword,verifyPassword,limit,auth,requireRole,storeOwn,effectiveFee,feeQuote,rand,hex,eq,ID});
     const reg=/^\/register\/(seller|courier)$/.exec(path);
