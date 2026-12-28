@@ -3,7 +3,7 @@ export const money=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
 export const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 export const add=(p,...children)=>{for(const c of children)if(c)p.append(c);return p;};
 export function orderCard(o,showFees=false){
- const box=node('article','item order-card'),head=add(node('div','row between'),node('h3','',o.store_name),node('span','badge '+(o.status==='completed'?'active':''),orderStatus[o.status]));
+ const box=node('article','item order-card'),head=add(node('div','row between'),node('h3','',o.store_name),node('span','badge '+o.status,orderStatus[o.status]));
  add(box,head,node('p','',o.id.slice(0,8)+' · '+new Date(o.created_at).toLocaleString('id-ID')),node('p','',o.fulfillment==='pickup'?'Ambil sendiri':o.dispatch?'Pengantaran kurir':'Pengantaran manual'),node('p','',o.buyer_name+' · '+o.buyer_phone),o.address?node('p','',o.address):null);
  if(o.dispatch)box.append(node('p','status-line','Kurir: '+({waiting:'Menunggu barang siap',open:'Mencari kurir',assigned:'Kurir mengambil tugas',collected:'Dalam pengantaran',problem:'Ada kendala',delivered:'Barang diterima',cancelled:'Dibatalkan'}[o.dispatch.state]||o.dispatch.state)));
  for(const i of o.items)box.append(add(node('div','row between'),node('span','',i.name+' × '+i.quantity),node('strong','',money(i.price*i.quantity))));
