@@ -1,6 +1,8 @@
-<!DOCTYPE html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/toko.css"><link rel="stylesheet" href="/shop-v12.css"><title>Toko</title>
+<!DOCTYPE html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/toko.css"><link rel="stylesheet" href="/shop-v12.css"><link rel="stylesheet" href="/market-v12.2.css"><title>Toko</title><body class="customer-store">
 <header><span id="lg"></span><b id="nm"></b><input id="cari" placeholder="Cari produk"><a href="/laundry.html">Laundry</a><a href="/marketplace.html">Marketplace</a><a href="#bayar" id="jml">Keranjang (0)</a></header>
-<main><div class="hero"><div class="slide" id="ban"></div><div id="side"></div></div>
+<main><section class="market-entry"><div><small>QR Market</small><h2>Belanja dari toko lokal</h2><p>Temukan produk dari berbagai agen. Pesan COD atau ambil sendiri.</p><a class="market-entry-link" href="/marketplace.html">Buka marketplace →</a></div><div class="entry-links"><a href="/laundry.html">Pesan laundry</a><a href="/seller.html">Mulai berjualan</a></div></section>
+<section id="market-preview" hidden><div class="market-preview-heading"><h3>Produk dari agen</h3><a href="/marketplace.html">Lihat semua →</a></div><div class="grid" id="market-preview-grid"></div></section>
+<div class="hero"><div class="slide" id="ban"></div><div id="side"></div></div>
 <section><h3>Kategori</h3><div class="cats" id="cats"></div></section>
 <section><h3>Produk</h3><div class="grid" id="list"></div></section>
 <section id="bayar"><h3>Keranjang</h3><div id="cart"></div>
@@ -8,7 +10,7 @@
 <div class="row"><select id="kur"></select><span id="ki"></span><select id="pay"></select><span id="pi"></span></div>
 <b id="tot"></b> <button id="go">Buat pesanan</button></section>
 <section><h3>Lacak pesanan</h3><input id="kd" placeholder="Kode pesanan"> <button id="lc">Lacak</button> <span id="st"></span></section></main>
-<script src="/common.js"></script><script>
+<script src="/common.js"></script><script src="/market-home.js?v=12.2" defer></script><script>
 if(new URLSearchParams(location.search).has('kode'))location.replace('/laundry.html'+location.search);
 let C,P=[],cart={},kat='';
 async function load(){const d=await api('toko');C=d.cfg;P=d.products;theme(C);
@@ -36,4 +38,4 @@ $('#ai').onclick=()=>$('#dlg').showModal();$('#cx').onclick=()=>$('#dlg').close(
 $('#cs').onclick=async()=>{const t=$('#cm').value.trim();if(!t)return;$('#cm').value='';say('Anda: '+t);const w=say('...');w.textContent=(await api('toko/chat',{message:t})).reply};
 $('#cm').onkeydown=e=>e.key==='Enter'&&$('#cs').click();
 </script>
-</html>
+</body></html>

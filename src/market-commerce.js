@@ -47,8 +47,9 @@ export async function commerce(req,env,h) {
    return createSession(c);
  }
  if(path==='/catalog'&&method==='GET'){
-   const q=str(url.searchParams.get('q')||'','Pencarian',80,0),offset=integer(Number(url.searchParams.get('offset')||'0'),'Offset',0,100000);
-   return json({items:await rows(db,'SELECT '+prodCols+',s.name AS store_name,s.region,EXISTS(SELECT 1 FROM market_product_images i WHERE i.product_id=p.id) AS has_image FROM market_products p'+liveStore+" WHERE p.active=1 AND (instr(lower(p.name),lower(?))>0 OR instr(lower(p.category),lower(?))>0 OR instr(lower(s.name),lower(?))>0 OR ?='') ORDER BY p.updated_at DESC,p.id LIMIT 48 OFFSET ?",q,q,q,q,offset),offset});
+   const q=str(url.searchParams.get('q')||'','Pencarian',80,0),category=str(url.searchParams.get('category')||'','Kategori',80,0),offset=integer(Number(url.searchParams.get('offset')||'0'),'Offset',0,100000);
+   const categories=await rows(db,'SELECT DISTINCT p.category FROM market_products p'+liveStore+' WHERE p.active=1 ORDER BY p.category COLLATE NOCASE,p.category LIMIT 100');
+   return json({items:await rows(db,'SELECT '+prodCols+',s.name AS store_name,s.region,EXISTS(SELECT 1 FROM market_product_images i WHERE i.product_id=p.id) AS has_image FROM market_products p'+liveStore+" WHERE p.active=1 AND (p.category=? OR ?='') AND (instr(lower(p.name),lower(?))>0 OR instr(lower(p.category),lower(?))>0 OR instr(lower(s.name),lower(?))>0 OR ?='') ORDER BY p.updated_at DESC,p.id LIMIT 48 OFFSET ?",category,category,q,q,q,q,offset),categories:categories.map(x=>x.category),offset});
  }
  let m=/^\/catalog\/images\/([0-9a-f-]{36})$/.exec(path);
  if(m&&method==='GET'){
@@ -127,8 +128,8 @@ export async function commerce(req,env,h) {
    const activeArgs=[store.id,a.id,a.revision];
    const pInput=b=>({name:str(b.name,'Nama produk',100),category:str(b.category,'Kategori',80),description:str(b.description||'','Deskripsi',600,0),price:integer(b.price,'Harga',1,100000000),stock:integer(b.stock,'Stok',0,1000000),active:b.active===true?1:b.active===false?0:bad('Status produk tidak valid.')});
    if(path==='/seller/products'&&method==='GET'){
-     const offset=integer(Number(url.searchParams.get('offset')||'0'),'Offset',0,100000);
-     return json({items:await rows(db,'SELECT '+prodCols+',EXISTS(SELECT 1 FROM market_product_images i WHERE i.product_id=p.id) AS has_image FROM market_products p WHERE p.store_id=? ORDER BY updated_at DESC,id LIMIT 48 OFFSET ?',store.id,offset),offset});
+     const offset=integer(Number(url.searchParams.get('offset')||'0'),'Offset',0,100000),q=str(url.searchParams.get('q')||'','Pencarian',80,0);
+     return json({items:await rows(db,'SELECT '+prodCols+',EXISTS(SELECT 1 FROM market_product_images i WHERE i.product_id=p.id) AS has_image FROM market_products p' + " WHERE p.store_id=? AND (instr(lower(p.name),lower(?))>0 OR instr(lower(p.category),lower(?))>0 OR ?='') ORDER BY updated_at DESC,id LIMIT 48 OFFSET ?",store.id,q,q,q,offset),offset});
    }
    if(path==='/seller/products'&&method==='POST'){
      const b=await body(req);only(b,['name','category','description','price','stock','active']);const p=pInput(b),id=crypto.randomUUID();
@@ -142,6 +143,11 @@ export async function commerce(req,env,h) {
        const b=await body(req);only(b,['name','category','description','price','stock','active','revision']);const v=pInput(b),rev=integer(b.revision,'Revisi',1,1e9);
        const r=await stmt(db,'UPDATE market_products SET name=?,category=?,description=?,price=?,stock=?,active=?,revision=revision+1,updated_at=? WHERE id=? AND store_id=? AND revision=? AND '+activeSQL,...Object.values(v),now,p.id,store.id,rev,...activeArgs).run();
        if(changes(r)!==1)fail(409,'Produk telah berubah. Muat ulang.');return json({ok:true});
+     }
+     if(m[2]&&method==='GET'){
+       const image=await select(db,"SELECT i.mime,i.data FROM market_product_images i JOIN market_products p ON p.id=i.product_id JOIN market_stores s ON s.id=p.store_id JOIN market_accounts a ON a.id=s.owner_account_id WHERE p.id=? AND p.store_id=? AND a.id=? AND a.status='active' AND a.revision=?",p.id,store.id,a.id,a.revision);
+       if(!image)fail(404,'Foto tidak ditemukan.');
+       return new Response(Uint8Array.from(atob(image.data),c=>c.charCodeAt(0)),{headers:{'content-type':image.mime,'cache-control':'no-store','x-content-type-options':'nosniff'}});
      }
      if(m[2]&&method==='POST'){
        const mime=req.headers.get('content-type')||'',cap=98304;

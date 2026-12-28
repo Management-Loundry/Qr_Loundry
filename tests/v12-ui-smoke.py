@@ -1,8 +1,9 @@
 """Optional offline browser smoke test. Install Python playwright + Chromium, then run python tests/v12-ui-smoke.py. CHROMIUM_PATH optionally selects a local Chromium binary. All requests are intercepted, no production writes."""
 from playwright.sync_api import sync_playwright,expect
-from urllib.parse import urlparse
+from urllib.parse import urlparse,parse_qs
 from pathlib import Path
-import time, json, os
+import time, json, os, base64
+PHOTO=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAFoAAAA8CAIAAABpZzoSAAAAjUlEQVR4nO3QMRHAIADAQMBr/WABp506RAEd/hXkMp99Bp91O+Bf7Ag7wo6wI+wIO8KOsCPsCDvCjrAj7Ag7wo6wI+wIO8KOsCPsCDvCjrAj7Ag7wo6wI+wIO8KOsCPsCDvCjrAj7Ag7wo6wI+wIO8KOsCPsCDvCjrAj7Ag7wo6wI+wIO8KOsCPsCDviBeEhAg4dPOlIAAAAAElFTkSuQmCC")
 BASE='http://127.0.0.1:8765'
 now=int(time.time()*1000)
 ORDER={'code':'TEST01','name':'Pelanggan contoh','phone':'0810000000','address':'Alamat uji','status':'Baru','created':now,'total':12000,'items':[{'qty':2,'unit':'kg','name':'Cuci basah','price':6000}]}
@@ -11,6 +12,7 @@ TOTALS={'completed':5,'subtotal':150000,'commission':5000,'shipping_fee':30000,'
 CFG={'name':'QR Laundry','color':'#245bd1','cats':[],'ships':[],'pays':[],'banners':[]}
 def run(browser,role,path,width,height,native=False):
  page=browser.new_page(viewport={'width':width,'height':height},device_scale_factor=1,**({'user_agent':'Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36 Chrome/135.0.0.0 Mobile Safari/537.36'} if native else {}))
+ uploaded=[]
  errs=[]; page.on('pageerror', lambda e:errs.append(str(e)))
  violations=[]
  page.on('console',lambda m:violations.append(m.text) if 'Content Security Policy' in m.text else None)
@@ -38,9 +40,21 @@ def run(browser,role,path,width,height,native=False):
   elif p=='/api/market/v09/courier/available':val={'items':[{k:v for k,v in JOB.items() if not k.startswith(('from_','to_'))}|{'state':'open'}],'available':True,'region':'Surabaya'}
   elif p=='/api/market/v09/courier/jobs':val={'items':[JOB]}
   elif p=='/api/market/v09/admin/jobs':val={'items':[JOB|{'courier_name':'Kurir contoh'}]}
-  elif p=='/api/market/v08/seller/products':val={'items':[{'id':'test','name':'Produk contoh','category':'Pakaian','price':20000,'stock':5,'active':1}]}
+  elif p=='/api/market/v08/seller/products':
+   if r.request.method=='POST':val={'id':'test-new'}
+   else:val={'items':[{'id':'test','name':'Produk contoh','category':'Pakaian','price':20000,'stock':5,'active':1}]}
+  elif p=='/api/market/v08/seller/products/test-new/image':
+   assert r.request.headers['content-type']=='image/jpeg'
+   assert 0<len(r.request.post_data_buffer)<=98304
+   uploaded.append(True);val={'ok':True}
+
   elif p=='/api/market/v08/seller/orders':val={'items':[]}
-  elif p=='/api/market/v08/catalog':val={'items':[{'id':'p-1','name':'Produk contoh','store_id':'s-1','store_name':'Toko contoh','region':'Surabaya','price':20000,'stock':5,'category':'Barang'}]}
+  elif p=='/api/market/v08/catalog':
+   products=[{'id':'p-1','name':'Produk contoh','store_id':'s-1','store_name':'Toko contoh','region':'Surabaya','price':20000,'stock':5,'category':'Barang','has_image':True,'updated_at':now},{'id':'p-2','name':'Kopi lokal','store_id':'s-2','store_name':'Toko kopi','region':'Surabaya','price':25000,'stock':3,'category':'Minuman'}]
+   cat=parse_qs(url.query).get('category',[''])[0]
+   val={'items':[x for x in products if not cat or x['category']==cat],'categories':['Barang','Minuman']}
+  elif p=='/api/market/v08/catalog/images/p-1':return r.fulfill(status=200,content_type='image/png',body=PHOTO)
+
   elif p=='/api/shop':val={'shop':{'name':'QR Laundry','color':'#2563eb'},'services':[{'id':1,'name':'Cuci basah','price':6000,'unit':'kg'}]}
   elif p=='/api/admin/orders':val=[ORDER]
   elif p in ('/api/admin/services','/api/admin/expenses'):val=[]
@@ -73,6 +87,19 @@ def run(browser,role,path,width,height,native=False):
    expect(page.get_by_text('Produk contoh')).to_be_visible()
    page.get_by_role('button',name='Tambah produk').click()
    expect(page.get_by_text('Produk baru')).to_be_visible()
+   page.locator('input[name=name]').fill('Produk uji baru')
+   page.locator('input[name=category]').fill('Makanan')
+   page.locator('input[name=price]').fill('25000')
+   page.locator('input[name=stock]').fill('5')
+   page.locator('input[name=photo]').set_input_files({'name':'foto-uji.png','mimeType':'image/png','buffer':PHOTO})
+   expect(page.locator('.upload-preview')).to_be_visible()
+   expect(page.get_by_text('Foto siap disimpan',exact=False)).to_be_visible()
+   page.screenshot(path=f'/tmp/qr-seller-editor-{width}.png',full_page=True)
+   no_overflow('seller editor')
+   page.get_by_role('button',name='Simpan produk').click()
+   expect(page.get_by_text('Produk tersimpan.')).to_be_visible()
+   assert uploaded==[True]
+
   if path=='courier':
    scope=page.locator('.side .nav') if width>760 else page.locator('.mobile-nav')
    scope.get_by_text('Tugas saya' if width>760 else 'Tugas',exact=True).click()
@@ -103,7 +130,12 @@ def run(browser,role,path,width,height,native=False):
  elif path=='marketplace':
   expect(page.get_by_text('Produk contoh')).to_be_visible()
   page.screenshot(path=f'/tmp/qr-marketplace-{width}.png',full_page=True)
-  page.get_by_role('button',name='Tambah ke keranjang').click()
+  page.get_by_role('button',name='Minuman',exact=True).click()
+  expect(page.get_by_text('Kopi lokal',exact=True)).to_be_visible()
+  expect(page.get_by_text('Produk contoh',exact=True)).to_have_count(0)
+  page.get_by_role('button',name='Semua',exact=True).click()
+  expect(page.get_by_text('Produk contoh',exact=True)).to_be_visible()
+  page.locator('.product-card').first.get_by_role('button',name='Tambah ke keranjang').click()
   page.get_by_role('button',name='Keranjang (1)').click()
   expect(page.get_by_text('Keranjang belanja')).to_be_visible()
  elif path=='laundry':
@@ -114,7 +146,10 @@ def run(browser,role,path,width,height,native=False):
   expect(page.locator('#pos')).to_be_visible()
   page.get_by_role('button',name='Pesanan',exact=True).click()
   expect(page.locator('#ord')).to_be_visible()
- elif path=='index':expect(page.get_by_text('Belum ada produk.')).to_be_visible()
+ elif path=='index':
+  expect(page.get_by_text('Belum ada produk.')).to_be_visible()
+  expect(page.get_by_role('link',name='Buka marketplace →')).to_be_visible()
+  expect(page.locator('#market-preview')).to_be_visible()
  no_overflow(path+' final')
  assert not errs,(path,errs)
  assert not violations,(path,violations)
@@ -130,3 +165,7 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-zygote','--single-process'])
  try:run(b,'courier','courier',390,844,native=True)
  finally:b.close()
+ for role,path,w in [('seller','seller',320),('customer','marketplace',320),('seller','seller',390)]:
+  b=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-zygote','--single-process'])
+  try:run(b,role,path,w,844,native=True)
+  finally:b.close()

@@ -1,0 +1,70 @@
+/* QR Market: photography-centered, mobile-first catalogue, matching but distinct role UI. */
+.market-header{background:#fff;color:#18366f;border-bottom:1px solid #e3e8f1;box-shadow:0 3px 15px #203b5e08}
+.market-header .brand{color:#1a3972;gap:10px;font-size:23px;letter-spacing:-.045em;line-height:1}
+.market-header .brand small{display:block;font-size:10px;font-weight:600;letter-spacing:.04em;color:#61728b;margin:5px 0 0}
+.market-header nav{gap:8px}.market-header nav a{color:#294e88;padding:9px 10px;border-radius:10px;font-size:13px}
+.market-header nav a:last-child{background:#edf3ff;color:#2253a0}
+.shop-main{max-width:1220px}.shop-main>.shop-nav{border:0;box-shadow:0 4px 16px #203b5e09}
+.catalog-intro{display:flex;align-items:end;gap:24px;justify-content:space-between;background:#eaf1ff;border:1px solid #dce6fa;border-radius:22px;padding:25px;margin-bottom:19px}
+.catalog-heading{min-width:0}.catalog-heading h1{font-size:32px;color:#16386d;margin:0 0 5px}.catalog-heading p{font-size:14px;margin:0}
+.catalog-intro .searchbar{flex:1;max-width:510px;margin:0;min-width:0}.searchbar input{min-width:0;height:46px;border-radius:14px}
+.category-block{margin-bottom:21px}.category-block h2{margin:0 0 10px;font-size:15px;color:#415570}
+.category-strip{display:flex;gap:9px;overflow:auto;overscroll-behavior-inline:contain;padding:3px 1px 10px;scrollbar-width:thin}
+.category-strip .category-chip{flex:0 0 auto;padding:9px 16px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:12px;min-height:43px}
+.category-strip .selected{background:#1d4eae;color:white;border:1px solid #1d4eae}
+.catalog-title{margin-bottom:10px}.catalog-title h2{font-size:20px;margin:0}.catalog-title .btn{font-size:12px;min-height:36px}
+.catalog-grid,.seller-product-grid{grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr));gap:15px;margin-top:0}
+.product-card{border:1px solid #e0e6ef;box-shadow:0 4px 15px #203b5e0b;border-radius:18px;background:#fff;overflow:hidden}
+.product-frame{margin:9px 9px 0;border-radius:13px;overflow:hidden;aspect-ratio:1.15;background:#f1f4f8}
+.product-frame .product-photo,.product-frame .product-placeholder{width:100%;height:100%;aspect-ratio:auto;object-fit:contain;background:#f0f3f7}
+.product-frame .product-placeholder{background:#edf2f9;line-height:1.35;font-size:12px;font-weight:600}
+.product-body{gap:6px;padding:12px;min-width:0}.product-body h3{font-size:16px;line-height:1.32;margin:0;font-weight:730;overflow-wrap:anywhere}
+.product-body .catalog-category{font-size:11px;color:var(--muted);font-weight:650;overflow-wrap:anywhere}
+.product-body .product-price{font-size:20px;line-height:1.2;letter-spacing:-.035em;color:#2156a5}
+.product-body .store-line{font-size:12px;line-height:1.35;color:#596a80;overflow-wrap:anywhere}
+.product-body .stock-line,.product-visibility{font-size:12px;font-weight:650;color:#596a80}
+.in-stock{color:#18724e!important}.out-stock{color:#8b571c!important}
+.product-details{font-size:12px;color:#455d7a;overflow-wrap:anywhere}.product-details summary{cursor:pointer;text-decoration:underline;text-underline-offset:2px}.product-details p{padding-top:5px;white-space:pre-wrap}
+.product-body .add-cart{border:1px solid #2156a5;background:#fff;color:#2156a5;min-height:42px;font-size:13px;border-radius:11px;line-height:1.2;margin-top:auto}
+.product-body .add-cart:hover:not(:disabled){background:#eaf1ff}
+body[data-market-role=seller] .product-price{color:#50348c}
+.product-toolbar{display:flex;gap:12px;justify-content:space-between;margin:0 0 16px;align-items:center}
+.product-toolbar .searchbar{flex:1;min-width:0}.new-product{white-space:nowrap}
+.product-editor{scroll-margin-top:75px;border-top:4px solid var(--accent)}
+.editor-heading{margin-bottom:16px}.editor-heading h2{margin:0}.editor-heading .btn{min-height:38px}
+.product-editor-form .editor-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px;align-items:start}
+.upload-panel{min-width:0;background:#f7f5fc;border:1px dashed #c9badf;border-radius:17px;padding:14px}
+.upload-preview,.upload-placeholder{display:block;width:100%;height:240px;object-fit:contain;border-radius:11px;background:#ede8f8}
+.upload-placeholder{display:grid;text-align:center;place-items:center;padding:18px;color:#624599;font-weight:650}
+.upload-panel .field{margin:12px 0 8px}.upload-panel input[type=file]{padding:9px;min-width:0;max-width:100%;font-size:13px}
+.upload-panel input::file-selector-button{background:#6b47b9;color:#fff;border:0;border-radius:9px;padding:9px;margin-right:8px;font-weight:650;cursor:pointer}
+.upload-panel p{font-size:12px;margin:0;overflow-wrap:anywhere}.editor-fields{min-width:0}.editor-fields .field:first-child{margin-top:0}
+.product-editor-form>.btn{margin:12px 0;min-height:48px;width:100%}
+.customer-store .market-entry{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:23px;background:#e9f1ff;border:1px solid #d9e5fb;border-radius:22px;color:#173971}
+.market-entry small{font-size:12px;font-weight:800;color:#435e8b}.market-entry h2{font-size:24px;line-height:1.2;margin:7px 0}.market-entry p{margin:0 0 16px;font-size:13px;color:#526986}
+.market-entry-link{display:inline-flex;background:#2156a5;color:white;text-decoration:none;padding:11px 16px;border-radius:11px;font-weight:750}
+.entry-links{display:flex;flex-direction:column;gap:8px}.entry-links a{background:white;border:1px solid #d7e2f1;color:#2156a5;padding:10px 14px;border-radius:10px;font-weight:650;text-decoration:none;white-space:nowrap}
+.market-preview-heading{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:12px}.market-preview-heading h3{margin:0}.market-preview-heading a{font-size:12px;color:#2156a5;font-weight:700;text-decoration:none}
+.market-preview-card{text-decoration:none;color:#172943}.market-preview-card .no{display:grid;place-items:center;text-align:center;font-size:12px}.market-preview-card img{object-fit:contain;background:#f1f4f8}.market-preview-card b{color:#2156a5}.market-preview-card small{color:#62728b}
+.customer-store #market-preview[hidden]{display:none}.customer-store .hero:not(:has(img)){display:none}
+@media(max-width:760px){
+ .market-header{padding:14px 12px;align-items:center;flex-wrap:wrap;gap:8px}.market-header .brand{font-size:21px}
+ .market-header nav a{font-size:12px;padding:8px 6px}.market-header .brand img{width:34px;height:34px}
+ .catalog-intro{display:block;padding:17px;margin-bottom:15px;border-radius:18px}
+ .catalog-heading h1{font-size:25px}.catalog-heading p{font-size:12px;margin-bottom:13px}
+ .catalog-intro .searchbar{max-width:none}.catalog-title h2{font-size:17px}.category-block{margin-bottom:14px}
+ .catalog-grid,.seller-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .product-frame{margin:7px 7px 0;border-radius:10px}.product-body{padding:10px;gap:6px}.product-body h3{font-size:14px}
+ .product-body .product-price{font-size:17px}.product-body .add-cart{font-size:12px;padding:8px 5px}.product-body .store-line{font-size:11px}
+ .product-toolbar{flex-wrap:wrap;gap:9px}.product-toolbar .searchbar{flex:1 1 100%}.new-product{width:100%}
+ .product-editor-form .editor-grid{grid-template-columns:minmax(0,1fr);gap:16px}.upload-preview,.upload-placeholder{height:190px}.upload-panel{padding:11px}
+ .customer-store .market-entry{display:block;padding:16px}.entry-links{flex-direction:row;flex-wrap:wrap;margin-top:12px}
+ .market-entry p{font-size:12px}.market-entry h2{font-size:22px}.entry-links a{padding:8px 10px;font-size:12px}
+ .customer-store #market-preview{padding:12px}.customer-store .market-entry-link{font-size:13px}
+}
+@media(max-width:360px){.market-header .brand{font-size:19px}.market-header nav{gap:3px}.market-header nav a{padding:7px 5px}.product-body .product-price{font-size:16px}.product-body h3{font-size:13px}}
+@media(max-width:420px){
+ .shop-main .pager,body[data-market-role=seller] .pager{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:5px}
+ .shop-main .pager .btn,body[data-market-role=seller] .pager .btn{min-width:0;padding:8px 4px;font-size:11px;overflow-wrap:anywhere}
+ .shop-main .pager .muted,body[data-market-role=seller] .pager .muted{font-size:11px;text-align:center}
+}
