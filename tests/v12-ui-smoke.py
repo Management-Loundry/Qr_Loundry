@@ -148,7 +148,7 @@ def run(browser,role,path,width,height,native=False):
   expect(page.locator('#ord')).to_be_visible()
  elif path=='index':
   expect(page.get_by_text('Belum ada produk yang cocok')).to_be_visible()
-  expect(page.get_by_role('link',name='Jelajahi marketplace →')).to_be_visible()
+  expect(page.get_by_role('link',name='Jelajahi marketplace')).to_be_visible()
   expect(page.locator('#market-preview')).to_be_visible()
   expect(page.locator('#market-preview-grid').get_by_text('Produk contoh')).to_be_visible()
   if width<=760: expect(page.locator('.home-bottom-nav')).to_be_visible()
