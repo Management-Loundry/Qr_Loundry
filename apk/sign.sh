@@ -22,10 +22,12 @@ EXPECTED="$(tr -d '[:space:]' < "$ROOT/apk/signing-cert.sha256")"
 ACTUAL="$(keytool -exportcert -alias laundry-release -keystore "$TEMP/release.p12" -storepass:env APK_SIGNING_PASSWORD | sha256sum | cut -d' ' -f1)"
 [[ "$ACTUAL" == "$EXPECTED" ]] || { echo "Sertifikat salah: jangan mengganti keystore permanen!"; exit 1; }
 mkdir -p "$ROOT/out"
-rm -f "$ROOT/out/laundry-customer.apk" "$ROOT/out/laundry-owner.apk"
-for app in customer owner; do
-  INPUT="$ROOT/.build/unsigned/laundry-$app.apk"
-  OUTPUT="$ROOT/out/laundry-$app.apk"
+rm -f "$ROOT/out/laundry-customer.apk" "$ROOT/out/laundry-owner.apk" "$ROOT/out/laundry-agent.apk" "$ROOT/out/laundry-courier.apk"
+for app in customer owner seller courier; do
+  file="$app"
+  [[ "$app" != seller ]] || file=agent
+  INPUT="$ROOT/.build/unsigned/laundry-$file.apk"
+  OUTPUT="$ROOT/out/laundry-$file.apk"
   test -s "$INPUT"
   "$TOOLS/zipalign" -P 16 -f 4 "$INPUT" "$TEMP/aligned.apk"
   "$SIGNER" sign --ks "$TEMP/release.p12" --ks-key-alias laundry-release \
