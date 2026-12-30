@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Membuat 2 APK (customer & owner) yang membungkus website Cloudflare Anda.
+# Membuat 4 APK yang membungkus portal masing-masing pada website Cloudflare.
 set -euo pipefail
 [ -n "${APP_URL:-}" ] || { echo "Variable APP_URL belum diisi (Settings > Secrets and variables > Actions > Variables)"; exit 1; }
 APP_URL="${APP_URL%/}"
@@ -42,9 +42,9 @@ PY
 
   # Tambahkan izin notifikasi & background service/receiver untuk notifikasi pesanan saat app tertutup
   MANIFEST="android/app/src/main/AndroidManifest.xml"
-  python3 - "$MANIFEST" "$3" <<'PY'
+  python3 - "$MANIFEST" "$1" <<'PY'
 import sys, xml.etree.ElementTree as ET
-manifest_path, app_url = sys.argv[1], sys.argv[2]
+manifest_path, role = sys.argv[1], sys.argv[2]
 ET.register_namespace('android', 'http://schemas.android.com/apk/res/android')
 tree = ET.parse(manifest_path)
 root = tree.getroot()
@@ -59,13 +59,28 @@ perms = [
     'android.permission.BLUETOOTH_CONNECT',
     'android.permission.BLUETOOTH_SCAN'
 ]
+# Agen dan Kurir tidak memerlukan printer, polling Owner atau izin native lama.
+if role not in ('customer', 'owner'):
+    perms = []
+    app = root.find('application')
+    app.set('{' + ns['android'] + '}icon', '@drawable/role_launcher')
+    app.set('{' + ns['android'] + '}roundIcon', '@drawable/role_launcher')
 existing = {el.attrib.get('{http://schemas.android.com/apk/res/android}name') for el in root.findall('uses-permission')}
 for perm in perms:
     if perm not in existing:
         p_el = ET.Element('uses-permission', {'{http://schemas.android.com/apk/res/android}name': perm})
         root.insert(0, p_el)
 tree.write(manifest_path, encoding='utf-8', xml_declaration=True)
+ET.parse(manifest_path)  # Pastikan hasil manifest valid sebelum Gradle.
 PY
+
+  # Ikon launcher berbeda untuk peran baru; ikon Owner/Customer lama dipertahankan.
+  case "$1" in
+    seller|courier)
+      mkdir -p android/app/src/main/res/drawable
+      cp "$ROOT/apk/icons/$1.xml" android/app/src/main/res/drawable/role_launcher.xml
+      ;;
+  esac
 
   # Tambahkan background order watcher di MainActivity.java agar notifikasi pesanan baru tetap muncul meski APK ditutup
   PKG_DIR="android/app/src/main/java/com/laundry/$1"
@@ -133,7 +148,7 @@ public class MainActivity extends BridgeActivity {
   @Override
   public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-    try {
+    if ("$1".equals("owner") || "$1".equals("customer")) try {
       getBridge().getWebView().addJavascriptInterface(new Object() {
         @android.webkit.JavascriptInterface
         public void setToken(String t) {
@@ -141,7 +156,7 @@ public class MainActivity extends BridgeActivity {
         }
       }, "NativeBridge");
     } catch (Exception ignored) {}
-    try { getBridge().getWebView().addJavascriptInterface(new PrinterBridge(), "NativePrinter"); } catch (Exception ignored) {}
+    if ("$1".equals("owner") || "$1".equals("customer")) try { getBridge().getWebView().addJavascriptInterface(new PrinterBridge(), "NativePrinter"); } catch (Exception ignored) {}
     try {
       ViewCompat.setOnApplyWindowInsetsListener(getBridge().getWebView(), (v, windowInsets) -> {
         Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
@@ -152,8 +167,10 @@ public class MainActivity extends BridgeActivity {
       });
       ViewCompat.requestApplyInsets(getBridge().getWebView());
     } catch (Exception ignored) {}
-    createNotificationChannel();
-    requestNotificationPermissionIfNeeded();
+    if ("$1".equals("owner") || "$1".equals("customer")) {
+      createNotificationChannel();
+      requestNotificationPermissionIfNeeded();
+    }
     if ("$1".equals("owner")) {
       handler.post(pollRunnable);
     }
@@ -348,4 +365,6 @@ JAVA
 
 build customer "Laundry"       "$APP_URL/"            laundry-customer
 build owner    "Laundry Owner" "$APP_URL/admin.html"  laundry-owner
+build seller   "QR Market Agen" "$APP_URL/seller.html"  laundry-agent
+build courier  "QR Kurir"       "$APP_URL/courier.html" laundry-courier
 ls -la "$ROOT/.build/unsigned"
