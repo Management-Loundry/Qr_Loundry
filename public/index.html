@@ -1,24 +1,35 @@
-<!DOCTYPE html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/toko.css"><link rel="stylesheet" href="/shop-v12.css"><link rel="stylesheet" href="/market-v12.2.css"><title>Toko</title><body class="customer-store">
-<header><span id="lg"></span><b id="nm"></b><input id="cari" placeholder="Cari produk"><a href="/laundry.html">Laundry</a><a href="/marketplace.html">Marketplace</a><a href="#bayar" id="jml">Keranjang (0)</a></header>
-<main><section class="market-entry"><div><small>QR Market</small><h2>Belanja dari toko lokal</h2><p>Temukan produk dari berbagai agen. Pesan COD atau ambil sendiri.</p><a class="market-entry-link" href="/marketplace.html">Buka marketplace →</a></div><div class="entry-links"><a href="/laundry.html">Pesan laundry</a><a href="/seller.html">Mulai berjualan</a></div></section>
-<section id="market-preview" hidden><div class="market-preview-heading"><h3>Produk dari agen</h3><a href="/marketplace.html">Lihat semua →</a></div><div class="grid" id="market-preview-grid"></div></section>
+<!DOCTYPE html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/toko.css"><link rel="stylesheet" href="/shop-v12.css"><link rel="stylesheet" href="/market-v12.2.css"><link rel="stylesheet" href="/home-v12.3.css?v=12.3"><title>QR Market</title><body class="customer-store">
+<header class="home-header">
+<div class="home-header-inner"><a class="home-brand" href="/" aria-label="Beranda"><span id="lg"></span><span><strong id="nm">QR Market</strong><small>Belanja &amp; laundry</small></span></a>
+<div class="home-search"><span aria-hidden="true">⌕</span><input id="cari" type="search" placeholder="Cari produk di toko" aria-label="Cari produk di toko"></div>
+<nav class="home-top-nav" aria-label="Menu utama"><a href="/marketplace.html">QR Market</a><a href="/laundry.html">Laundry</a><a href="#bayar" id="jml">Keranjang (0)</a></nav></div>
+</header>
+<main class="home-main">
+<section class="home-feature">
+<div class="feature-copy"><span class="feature-label">QR MARKET</span><h1>Belanja kebutuhan sehari-hari</h1><p>Temukan produk dari agen lokal, atau pesan layanan laundry dari HP.</p><a class="market-entry-link" href="/marketplace.html">Jelajahi marketplace <span aria-hidden="true">→</span></a></div>
+<div class="feature-services"><a href="/laundry.html"><span class="service-icon" aria-hidden="true">🧺</span><span><strong>Pesan laundry</strong><small>Cuci, setrika, jemput &amp; antar</small></span><span aria-hidden="true">›</span></a><a href="/seller.html"><span class="service-icon seller-icon" aria-hidden="true">🏪</span><span><strong>Daftar jadi agen</strong><small>Buka toko online Anda</small></span><span aria-hidden="true">›</span></a></div>
+</section>
 <div class="hero"><div class="slide" id="ban"></div><div id="side"></div></div>
-<section><h3>Kategori</h3><div class="cats" id="cats"></div></section>
-<section><h3>Produk</h3><div class="grid" id="list"></div></section>
-<section id="bayar"><h3>Keranjang</h3><div id="cart"></div>
+<section class="home-categories"><div class="home-section-head"><h2>Kategori toko</h2><a href="/marketplace.html" id="market-search">Cari di QR Market →</a></div><div class="cats" id="cats"></div></section>
+<section id="market-preview" class="home-products"><div class="home-section-head"><h2>Produk dari agen</h2><a href="/marketplace.html">Lihat semua →</a></div><div class="grid" id="market-preview-grid"></div><div id="market-preview-empty" class="home-empty" role="status">Memuat katalog agen…</div></section>
+<section class="home-products"><div class="home-section-head"><h2>Produk toko</h2><small id="product-count"></small></div><div class="grid" id="list"></div></section>
+<section id="bayar" class="home-checkout"><div class="home-section-head"><h2>Keranjang toko</h2></div><div id="cart"></div>
 <div class="row"><input id="n" placeholder="Nama"><input id="t" placeholder="No. WhatsApp" type="tel"><input id="a" placeholder="Alamat lengkap"></div>
 <div class="row"><select id="kur"></select><span id="ki"></span><select id="pay"></select><span id="pi"></span></div>
 <b id="tot"></b> <button id="go">Buat pesanan</button></section>
-<section><h3>Lacak pesanan</h3><input id="kd" placeholder="Kode pesanan"> <button id="lc">Lacak</button> <span id="st"></span></section></main>
-<script src="/common.js"></script><script src="/market-home.js?v=12.2" defer></script><script>
+<section id="tracking" class="home-tracking"><h2>Lacak pesanan toko</h2><input id="kd" placeholder="Kode pesanan"> <button id="lc">Lacak</button> <span id="st"></span></section></main>
+<nav class="home-bottom-nav" aria-label="Navigasi cepat"><a href="/" aria-current="page"><span aria-hidden="true">⌂</span>Beranda</a><a href="/marketplace.html"><span aria-hidden="true">▦</span>Market</a><a href="/laundry.html"><span aria-hidden="true">🧺</span>Laundry</a><a href="#tracking"><span aria-hidden="true">⌖</span>Pesanan</a></nav>
+<script src="/common.js"></script><script src="/market-home.js?v=12.3" defer></script><script>
 if(new URLSearchParams(location.search).has('kode'))location.replace('/laundry.html'+location.search);
 let C,P=[],cart={},kat='';
 async function load(){const d=await api('toko');C=d.cfg;P=d.products;theme(C);
 $('#ban').innerHTML=C.banners.map(b=>img(b.img)).join('');$('#side').innerHTML=img(C.side);
 for(const[id,k]of[['#kur','ships'],['#pay','pays']])$(id).innerHTML=C[k].map(x=>`<option value="${esc(x.n)}">${esc(x.n)}${x.fee?' '+rp(x.fee):''}</option>`).join('');draw()}
-function draw(){$('#cats').innerHTML=[{n:''},...C.cats].map((c,i)=>`<button class="${kat===c.n?'on':''}" data-k="${i}">${img(c.img)}${esc(c.n||'Semua')}</button>`).join('');
+function categoryIcon(n){const t=(n||'').toLowerCase();return !t?'▦':/sembako|makanan|beras/.test(t)?'🛒':/jajan|snack/.test(t)?'🍪':/mainan/.test(t)?'🧸':/minuman/.test(t)?'🥤':/pakaian|fashion/.test(t)?'👕':'▧';}
+function draw(){if(!C)return;$('#cats').innerHTML=[{n:''},...C.cats].map((c,i)=>`<button class="${kat===c.n?'on':''}" data-k="${i}">${c.img?img(c.img):'<span class="cat-icon" aria-hidden="true">'+categoryIcon(c.n)+'</span>'}<span>${esc(c.n||'Semua')}</span></button>`).join('');
 const f=$('#cari').value.toLowerCase();
-$('#list').innerHTML=P.filter(p=>(!kat||p.cat===kat)&&p.name.toLowerCase().includes(f)).map(p=>card(p,p.stock?`<button data-add="${p.id}">Tambah</button>`:'<small>Habis</small>')).join('')||'Belum ada produk.';sum()}
+const visible=P.filter(p=>(!kat||p.cat===kat)&&p.name.toLowerCase().includes(f));$('#product-count').textContent=visible.length+' produk';$('#market-search').href='/marketplace.html'+(f?'?q='+encodeURIComponent($('#cari').value.trim()):'');
+$('#list').innerHTML=visible.map(p=>card(p,p.stock?`<button data-add="${p.id}">Tambah</button>`:'<small>Habis</small>')).join('')||'<div class="home-empty"><span aria-hidden="true">▧</span><strong>Belum ada produk yang cocok</strong><small>Coba kategori atau pencarian lain, atau lihat QR Market.</small><a href="/marketplace.html">Buka marketplace →</a></div>';sum()}
 function sum(){let t=0,n=0;$('#cart').innerHTML=P.filter(p=>cart[p.id]).map(p=>{t+=p.price*cart[p.id];n+=cart[p.id];return`<div class="row">${esc(p.name)} x${cart[p.id]} = ${rp(p.price*cart[p.id])} <button data-min="${p.id}">Kurangi</button></div>`}).join('')||'<p>Keranjang masih kosong.</p>';
 const k=C.ships.find(x=>x.n===$('#kur').value),b=C.pays.find(x=>x.n===$('#pay').value);
 $('#ki').innerHTML=img(k?.img,'logo');$('#pi').innerHTML=img(b?.img,'logo')+' '+esc(b?.info);$('#tot').textContent='Total '+rp(t+(n?+k?.fee||0:0));$('#jml').textContent=`Keranjang (${n})`}
@@ -30,7 +41,7 @@ if(r.error)return alert(r.error);alert(`Pesanan ${r.code} terkirim. Total ${rp(r
 $('#lc').onclick=async()=>{const r=await api('toko/order/'+($('#kd').value.trim()||'x'));$('#st').textContent=r.error||`${r.status}, ${rp(r.total)}`};
 load();
 </script>
-<button id="ai" style="position:fixed;right:14px;bottom:14px">Tanya AI</button>
+<button id="ai" class="home-ai">Tanya AI</button>
 <dialog id="dlg" style="width:min(420px,92vw);border:0;border-radius:12px"><div id="msgs" style="max-height:50vh;overflow:auto;white-space:pre-wrap"><p>Halo! Mau cari produk apa?</p></div><div class="row"><input id="cm" placeholder="Ketik pertanyaan"><button id="cs">Kirim</button><button id="cx">Tutup</button></div></dialog>
 <script>
 const say=t=>{const e=document.createElement('p');e.textContent=t;$('#msgs').append(e);e.scrollIntoView();return e};

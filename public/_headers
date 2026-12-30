@@ -71,3 +71,5 @@
   Cache-Control: no-cache, must-revalidate
 /market-home.js
   Cache-Control: no-cache, must-revalidate
+/home-v12.3.css
+  Cache-Control: no-cache, must-revalidate
