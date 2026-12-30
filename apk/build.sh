@@ -63,14 +63,15 @@ perms = [
 if role not in ('customer', 'owner'):
     perms = []
     app = root.find('application')
-    app.set(ns['android'] + 'icon', '@drawable/role_launcher')
-    app.set(ns['android'] + 'roundIcon', '@drawable/role_launcher')
+    app.set('{' + ns['android'] + '}icon', '@drawable/role_launcher')
+    app.set('{' + ns['android'] + '}roundIcon', '@drawable/role_launcher')
 existing = {el.attrib.get('{http://schemas.android.com/apk/res/android}name') for el in root.findall('uses-permission')}
 for perm in perms:
     if perm not in existing:
         p_el = ET.Element('uses-permission', {'{http://schemas.android.com/apk/res/android}name': perm})
         root.insert(0, p_el)
 tree.write(manifest_path, encoding='utf-8', xml_declaration=True)
+ET.parse(manifest_path)  # Pastikan hasil manifest valid sebelum Gradle.
 PY
 
   # Ikon launcher berbeda untuk peran baru; ikon Owner/Customer lama dipertahankan.
