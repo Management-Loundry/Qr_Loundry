@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QR Laundry Owner: tas belanja + pintu mesin cuci. Bentuk sederhana, terbaca pada ikon kecil. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+  <path android:fillColor="#10467D" android:pathData="M0,0H108V108H0Z"/>
+  <path android:fillColor="#175B9C" android:pathData="M108,0V108H0Z"/>
+  <!-- Handle tas -->
+  <path android:fillColor="#00000000" android:strokeColor="#E0F5FF" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M41,38V27C41,19 46,15 54,15C62,15 67,19 67,27V38"/>
+  <!-- Tas belanja / bodi mesin cuci -->
+  <path android:fillColor="#0A3464" android:pathData="M30,34H80L85,77Q85,87 75,87H39Q29,87 29,77Z"/>
+  <path android:fillColor="#F4FAFF" android:pathData="M29,32H79L83,75Q84,83 75,83H33Q24,83 25,75Z"/>
+  <path android:fillColor="#BBDCF4" android:pathData="M30,44H78V46H30Z"/>
+  <!-- Panel kontrol -->
+  <path android:fillColor="#0D487E" android:pathData="M34,38a2.5,2.5 0,1 0,5 0a2.5,2.5 0,1 0,-5 0M43,36H54V40H43Z"/>
+  <path android:fillColor="#F79A38" android:pathData="M68,36H75V40H68Z"/>
+  <!-- Drum mesin cuci -->
+  <path android:fillColor="#0D487E" android:pathData="M54,49a14.5,14.5 0,1 0,0 29a14.5,14.5 0,1 0,0 -29Z"/>
+  <path android:fillColor="#93D9F3" android:pathData="M54,52.5a11,11 0,1 0,0 22a11,11 0,1 0,0 -22Z"/>
+  <path android:fillColor="#2691C4" android:pathData="M43.4,63C48,59 51,64.5 56,64.5C60,64.5 62,61 64.7,62.2A11,11 0,0 1,43.4 63Z"/>
+  <path android:fillColor="#EAF9FF" android:fillAlpha="0.8" android:pathData="M48,55L52,54L47,61L45,60Z"/>
+  <!-- Aksen belanja -->
+  <path android:fillColor="#FFAD4F" android:pathData="M83,17L86,23L92,26L86,29L83,35L80,29L74,26L80,23Z"/>
+</vector>
