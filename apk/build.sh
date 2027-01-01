@@ -62,6 +62,7 @@ perms = [
 # Agen dan Kurir tidak memerlukan printer, polling Owner atau izin native lama.
 if role not in ('customer', 'owner'):
     perms = []
+if role in ('owner', 'seller', 'courier'):
     app = root.find('application')
     app.set('{' + ns['android'] + '}icon', '@drawable/role_launcher')
     app.set('{' + ns['android'] + '}roundIcon', '@drawable/role_launcher')
@@ -74,9 +75,9 @@ tree.write(manifest_path, encoding='utf-8', xml_declaration=True)
 ET.parse(manifest_path)  # Pastikan hasil manifest valid sebelum Gradle.
 PY
 
-  # Ikon launcher berbeda untuk peran baru; ikon Owner/Customer lama dipertahankan.
+  # Ikon launcher khusus Owner, Agen, dan Kurir; Customer tidak berubah.
   case "$1" in
-    seller|courier)
+    owner|seller|courier)
       mkdir -p android/app/src/main/res/drawable
       cp "$ROOT/apk/icons/$1.xml" android/app/src/main/res/drawable/role_launcher.xml
       ;;

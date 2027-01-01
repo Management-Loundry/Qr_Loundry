@@ -13,6 +13,9 @@ for app in customer owner seller courier; do
   package="$(printf '%s\n' "$badging" | sed -n '1p')"
   [[ "$package" == *"name='com.laundry.$app'"* && "$package" == *"versionCode='$APK_VERSION_CODE'"* && "$package" == *"versionName='$APK_VERSION_NAME'"* ]] || { echo "Package/versi tidak valid: $app"; exit 1; }
   [[ "$badging" != *"application-debuggable"* ]] || { echo "Debuggable: $app"; exit 1; }
+  if [[ "$app" == owner ]]; then
+    [[ "$badging" == *"role_launcher.xml"* ]] || { echo "Ikon Owner tidak memakai drawable baru"; exit 1; }
+  fi
   if [[ "$app" == seller || "$app" == courier ]]; then
     [[ "$badging" != *"android.permission.BLUETOOTH_CONNECT"* ]] || { echo "Izin Bluetooth tidak diperlukan: $app"; exit 1; }
   fi
